@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "name": "KWriter Native",
+      "items": [
+        {"name": "Check device and display", "action": "launch.sh", "params": "--check-device", "exitmenu": false},
+        {"name": "List keyboards", "action": "launch.sh", "params": "--probe", "exitmenu": false},
+        {"name": "Open experimental editor", "action": "launch.sh", "params": "--experimental-pause-ui"},
+        {"name": "Recover last draft", "action": "launch.sh", "params": "--experimental-recover"}
+      ]
+    }
+  ]
+}

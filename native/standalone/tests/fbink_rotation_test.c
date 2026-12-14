@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "../fbink_rotation.h"
+#include <assert.h>
+
+static void check_screen(unsigned width,unsigned height)
+{
+    const kw_rotation_rect mark = {20, 40, 30, 4};
+    const kw_rotation_rect expected[] = {
+        {20, 40, 30, 4}, {width-44, 20, 4, 30},
+        {width-50, height-44, 30, 4}, {40, height-50, 4, 30}
+    };
+    for (unsigned turn = 0; turn < 4; ++turn) {
+        const kw_rotation_rect screen = {0, 0, turn % 2 ? height : width,
+                                                turn % 2 ? width : height};
+        const kw_rotation_rect refresh = kw_to_framebuffer(width, height, turn, screen);
+        assert(refresh.x == 0 && refresh.y == 0);
+        assert(refresh.width == width && refresh.height == height);
+        const kw_rotation_rect area = kw_to_framebuffer(width, height, turn, mark);
+        assert(area.x == expected[turn].x && area.y == expected[turn].y);
+        assert(area.width == expected[turn].width && area.height == expected[turn].height);
+        for (unsigned y = mark.y; y < mark.y + mark.height; ++y) {
+            for (unsigned x = mark.x; x < mark.x + mark.width; ++x) {
+                const kw_rotation_rect pixel = kw_to_framebuffer(width, height, turn,
+                                                               (kw_rotation_rect){x, y, 1, 1});
+                assert(pixel.x >= area.x && pixel.x < area.x + area.width);
+                assert(pixel.y >= area.y && pixel.y < area.y + area.height);
+            }
+        }
+    }
+}
+
+int main(void)
+{
+    check_screen(1236,1648);
+    check_screen(1072,1448);
+    check_screen(1272,1696);
+}

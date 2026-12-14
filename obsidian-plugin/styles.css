@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.kwriter-transfer-mobile .setting-item {
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.kwriter-transfer-mobile .setting-item-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kwriter-transfer-mobile .setting-item-control:has(input[type="text"]) {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+}
+
+.kwriter-transfer-mobile input[type="text"] {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: max(16px, var(--font-ui-medium));
+}
+
+.kwriter-transfer-mobile button,
+.kwriter-transfer-mobile summary {
+  min-height: 44px;
+}
+
+.kwriter-transfer-mobile summary {
+  align-content: center;
+  cursor: pointer;
+}

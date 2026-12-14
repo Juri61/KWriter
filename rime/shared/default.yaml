@@ -1,0 +1,8 @@
+config_version: "1.0"
+schema_list:
+  - schema: kwriter_full
+  - schema: kwriter_sogou
+  - schema: kwriter_flypy
+  - schema: kwriter_wubi86
+menu:
+  page_size: 5

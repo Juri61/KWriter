@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "entries": 327346,
+  "single_character_readings": 27346,
+  "selection": "all single-character readings + top multi-character phrases by lexical_score then code,text",
+  "phrase_limit": 300000,
+  "source_database_sha256": "fe029542646e2cb78d1ff264d2737a8262603279df4629d6898e60266963b6d5",
+  "sogou_map_sha256": "b95381c873f31054ddb8bac7137ab4319761393a55a4f34afe4bde03cbd7b4b0",
+  "flypy_map_sha256": "14b0cc17fb676976ec1bdb7d6693c9762b0fb632ea24b780033f4c603bfbe11b",
+  "files": {
+    "default.yaml": "39e230af9dd7d678b1ac39a4b772fc7ecc26f9537ea1206a2d3db358ceb0a0c5",
+    "kwriter.dict.yaml": "37332fd68d35abb341509d1301469a2945d223c0db90cb4a6119aded85d2bde5",
+    "kwriter_flypy.schema.yaml": "1daee883a7003a2a09f5e6f0e823cfdef603ab79628c234aa25c3422d8b3f700",
+    "kwriter_full.schema.yaml": "81faa207ebeda377c972ceb1441a9c3393459a1a82be8a27a3e134e910870b9f",
+    "kwriter_sogou.schema.yaml": "f16205301cfddea4cf3294e451152e11548ba945445f1c79b446bf8cef3e0c83",
+    "kwriter_wubi86.schema.yaml": "38bf51afc2156e880d6310e9a2483b2b644480152edb0ca279cbc8922207bbef",
+    "wubi86.dict.yaml": "f833d86b72341fe82e069a425b6625f29ef85f1bc0f34f6fb7975fe514888b5a"
+  }
+}

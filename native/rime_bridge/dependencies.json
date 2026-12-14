@@ -1,0 +1,45 @@
+{
+  "sources": [
+    {
+      "archive": "librime-1.17.0.tar.gz",
+      "url": "https://codeload.github.com/rime/librime/tar.gz/refs/tags/1.17.0",
+      "sha256": "a60274da5d8b8a7187e6c7e9ba5023334ed7bdd182535e93c4e96de8cf188377",
+      "directory": "librime-1.17.0"
+    },
+    {
+      "archive": "yaml-cpp-0.8.0.tar.gz",
+      "url": "https://codeload.github.com/jbeder/yaml-cpp/tar.gz/refs/tags/0.8.0",
+      "sha256": "fbe74bbdcee21d656715688706da3c8becfd946d92cd44705cc6098bb23b3a16",
+      "directory": "yaml-cpp-0.8.0"
+    },
+    {
+      "archive": "leveldb-1.23.tar.gz",
+      "url": "https://codeload.github.com/google/leveldb/tar.gz/refs/tags/1.23",
+      "sha256": "9a37f8a6174f09bd622bc723b55881dc541cd50747cbd08831c2a82d620f6d76",
+      "directory": "leveldb-1.23"
+    },
+    {
+      "archive": "marisa-v0.3.1.tar.gz",
+      "url": "https://codeload.github.com/s-yata/marisa-trie/tar.gz/refs/tags/v0.3.1",
+      "sha256": "986ed5e2967435e3a3932a8c95980993ae5a196111e377721f0849cad4e807f3",
+      "directory": "marisa-trie-0.3.1"
+    },
+    {
+      "archive": "opencc-ver.1.1.9.tar.gz",
+      "url": "https://codeload.github.com/BYVoid/OpenCC/tar.gz/refs/tags/ver.1.1.9",
+      "sha256": "ad4bcd8d87219a240a236d4a55c9decd2132a9436697d2882ead85c8939b0a99",
+      "directory": "OpenCC-ver.1.1.9"
+    }
+  ],
+  "boost": {
+    "version": "1.87.0",
+    "url": "https://github.com/boostorg/boost/releases/download/boost-1.87.0/boost-1.87.0-b2-nodocs.tar.xz",
+    "sha256": "3abd7a51118a5dd74673b25e0a3f0a4ab1752d8d618f4b8cea84a603aeecc680"
+  },
+  "toolchain": {
+    "zig_version": "0.15.2",
+    "zig_sha256": "3cc2bab367e185cdfb27501c4b30b1b0653c28d9f73df8dc91488e66ece5fa6b",
+    "sysroot": "KOReader kindlehf 2026.08",
+    "sysroot_sha256": "8cc7dfbd71abd78f9e947d6b2e20670288a4402edc7b07176bca791f7eaf87d0"
+  }
+}

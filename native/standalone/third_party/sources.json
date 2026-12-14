@@ -1,0 +1,25 @@
+{
+  "sources": [
+    {
+      "name": "FBInk",
+      "repository": "NiLuJe/FBInk",
+      "commit": "bab62e96716ef978dab52048eb4d1c79a8eecfa7",
+      "archive": "FBInk-bab62e96716ef978dab52048eb4d1c79a8eecfa7.tar.gz",
+      "sha256": "488b4a372a45e6a409227bb648f363e71982214d5e47992ead0db9e7e83b388c"
+    },
+    {
+      "name": "stb",
+      "repository": "NiLuJe/stb",
+      "commit": "dfa32facac4a16184dd66f8e482bf15a678f2bf3",
+      "archive": "stb-dfa32facac4a16184dd66f8e482bf15a678f2bf3.tar.gz",
+      "sha256": "1f0869b730489da3c19311cf2c133cb35309319cabb07c8907cb74795116df93"
+    },
+    {
+      "name": "libunibreak",
+      "repository": "adah1972/libunibreak",
+      "commit": "3ce4bfa3129ff3738046a44a6db533d2ce25af2b",
+      "archive": "libunibreak-3ce4bfa3129ff3738046a44a6db533d2ce25af2b.tar.gz",
+      "sha256": "829dd89358b2096121af166b0f23a0236c4cc17456f5b6c5e68060838ae2cd50"
+    }
+  ]
+}
