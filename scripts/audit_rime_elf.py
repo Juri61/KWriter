@@ -11,8 +11,23 @@ def audit(path,legacy=False):
     kind,machine,_,_,phoff,shoff,flags,_,phsize,phnum,shsize,shnum,shstr=h
     assert machine==40 and flags&0x600==(0x200 if legacy else 0x400),'wrong ARM float ABI'
     loader='ld-linux.so.3' if legacy else 'ld-linux-armhf.so.3'
+    headers=[struct.unpack_from('<8I',data,phoff+i*phsize) for i in range(phnum)]
+    if legacy:
+        # Read what ld.so sees, independently of the section name table.
+        dynamic=[ph for ph in headers if ph[0]==2]
+        if len(dynamic)!=1:raise ValueError(f'{p}: missing or ambiguous PT_DYNAMIC')
+        ph=dynamic[0]
+        tags={}
+        for off in range(ph[1],ph[1]+ph[4],8):
+            tag,val=struct.unpack_from('<iI',data,off)
+            if not tag:break
+            tags[tag]=val
+        # DT_REL + DT_RELSZ must meet DT_JMPREL when both tables exist.
+        if tags.get(18) and tags.get(2):
+            end=tags[17]+tags[18]
+            if tags.get(20)!=17 or end!=tags[23]:
+                raise ValueError(f'{p}: incompatible legacy ARM REL end {end:#x}, JMPREL {tags[23]:#x}')
     if p.name in ('kwriter-native','kwrime-tool'):
-        headers=[struct.unpack_from('<8I',data,phoff+i*phsize) for i in range(phnum)]
         assert [string for string in (data[h[1]:h[1]+h[4]].rstrip(b'\0').decode() for h in headers if h[0]==3)]==['/lib/'+loader]
     sections=[struct.unpack_from('<IIIIIIIIII',data,shoff+i*shsize)for i in range(shnum)]
     def section(s):return data[s[4]:s[4]+s[5]]

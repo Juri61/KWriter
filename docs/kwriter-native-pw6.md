@@ -1,4 +1,4 @@
-# KWriter Native 0.3.35 · Kindle 兼容预览
+# KWriter Native 0.3.36 · Kindle 兼容预览
 
 ## 文稿多选与批量管理
 
@@ -32,7 +32,7 @@ KWriter（Keep、Kindle、Kirin）独立版现在可从 Kindle 书库的 Scriptl
 
 KUAL 的 **Check device and display** 会检查机型、帧缓冲区尺寸、像素格式和启动方向，并将结果写入 `extensions/kwriter-native/device-check.txt`。检查过程不绘制、不启动编辑器。正常启动也会在界面交接前执行同样的检查。配对和冷启动重连的验证见[设备清单](pw6-checklist.md)。 [Kindle 工具链说明](https://kindlemodding.org/kindle-dev/kindle-sdk.html) · [KHP 机型兼容表](https://github.com/zampierilucas/kindle-hid-passthrough/blob/main/docs/compatibility.md)
 
-## 0.3.35 升级与保护文稿
+## 0.3.36 升级与保护文稿
 
 先退出写作并备份 Kindle 的 KWriterNative 目录（含隐藏文件）。解压后只合并覆盖 extensions 与 documents 下的程序文件，保留现有设置、字体和个人稿件。现有的 KWriter Keep 0.3.1 可直接配合使用。首次安装见互传说明。机内帮助用 Ctrl+/ 或 Ctrl+P → 使用帮助。
 
@@ -167,7 +167,7 @@ Markdown 编辑页会在非当前行显示引用边线、标题、粗体、斜�
 
 ## 与 Obsidian 互传
 
-Kindle 使用 0.3.35，Obsidian 插件可用 0.3.1 或更新版本。每次操作传送 Markdown 副本。两边可以独立修改，之后需要手动传送新版。图片、附件和链接指向的其他文件不会一起传送。
+Kindle 使用 0.3.36，Obsidian 插件可用 0.3.1 或更新版本。每次操作传送 Markdown 副本。两边可以独立修改，之后需要手动传送新版。图片、附件和链接指向的其他文件不会一起传送。
 
 KWriter Keep 0.3.2 开始提供 iOS、iPadOS 和 Android 互传。已有 KWriter Native 0.3.13 时可单独更新 Obsidian 插件。手机扫码后在网页点「打开 Obsidian 互传窗口」，也可在 Obsidian 侧栏打开互传并粘贴地址。移动端安装见 [插件说明](../obsidian-plugin/README.md)。
 
@@ -185,7 +185,7 @@ KWriter Keep 0.3.2 开始提供 iOS、iPadOS 和 Android 互传。已有 KWriter
 
 点「取回文稿」在库根目录创建副本。同名另行编号。切换文稿后请再按 Ctrl+Shift+E，原地址会自动指向当前稿件，不必按 U。仅切换文稿会暂停单篇下载。同一篇后续修改仍需重新打开互传页或按 U。
 
-KWriter 0.3.35 和 KWriter Keep 0.3.3 支持批量互传。Kindle 互传页按 B 将当前稿件加入清单，Esc 返回后可换稿重复操作。按两次 F 用当前目录和子目录中的 Markdown 文件替换清单，包括当前目录下的收件箱，隐藏项和符号链接除外。按 C 清空。会话内持有链接的人可以读取清单。电脑点「取回清单」按文稿根目录保留层级，最多 100 篇共 8 MiB。批量取回为独立副本，如需关联回传对照，请单篇取回。
+KWriter 0.3.36 和 KWriter Keep 0.3.3 支持批量互传。Kindle 互传页按 B 将当前稿件加入清单，Esc 返回后可换稿重复操作。按两次 F 用当前目录和子目录中的 Markdown 文件替换清单，包括当前目录下的收件箱，隐藏项和符号链接除外。按 C 清空。会话内持有链接的人可以读取清单。电脑点「取回清单」按文稿根目录保留层级，最多 100 篇共 8 MiB。批量取回为独立副本，如需关联回传对照，请单篇取回。
 
 可在互传窗口直接输入库内路径，多个用 | 分隔，再点「核对路径」。也可在 Obsidian 文件列表右键文件夹或多选的笔记，选择「发送到 Kindle」，核对路径后点「发送所选」。收件箱按库内路径保留子目录，跳过非 Markdown 文件。旧版 Kindle 只支持平铺接收，最多 20 篇。
 
@@ -251,7 +251,7 @@ Ctrl+P → 显示与输入，末尾两项分别设置刷新策略和候选位置
 
 从小鹤双拼按一次 Ctrl+Shift+空格切到自然码双拼，输入 nihk（你好）、vsgo（中国），用 Shift+U 再输 liyu 查翊。升级请合并覆盖完整程序目录，包含新版 Rime 数据和 FBInk 库。
 
-0.3.35 排查意外退出时请保留 extensions/kwriter-native 下的 session.log、session.previous.log 和 session.1.log 至 session.5.log。日志会记录启动时间、退出状态、休眠通知和监听器关闭。系统强制中止时可能没有尾部记录。
+0.3.36 排查意外退出时请保留 extensions/kwriter-native 下的 session.log、session.previous.log 和 session.1.log 至 session.5.log。日志会记录启动时间、退出状态、休眠通知和监听器关闭。系统强制中止时可能没有尾部记录。
 
 键盘对照可在空白文稿分别尝试直接输入问号、逗号后输入问号、拼音未上屏时输入问号。测试 Delete 时，把光标放在两个字中间。开启耗电诊断后 CSV 只汇总特殊按键次数，不保存按键顺序或文字。modifier_reordered 表示同一报告中修饰键后到，slash_keys 含小键盘除号，question_decoded 和 delete_decoded 统计识别结果，modified_special 统计伴随 Ctrl 或 Alt 的相关按键。
 
@@ -283,3 +283,10 @@ Ctrl+J 打开写作总览，按 D 开始记录，再按 D 停止。查看 Kindle
 ### 书库封面
 
 将 documents/KWriter Native.sh 一并覆盖到 Kindle。封面内嵌在脚本头部，支持 Icon 的 Scriptlet 环境可在书库索引时读取。旧缩略图可能暂时保留。启动入口和个人文稿目录不变。
+
+
+## 键盘断开与系统输入测试
+
+计划断开时，建议先按 Ctrl+Q 保存退出。编辑中如果系统报告键盘已移除，15 秒内重连原键盘可继续输入。超时会保存正文并退出，正文中待选的编码留在恢复稿里。保存失败时请重连键盘处理。如果蓝牙已断但系统仍保留输入设备，可从编辑器菜单保存退出。
+
+测试前先在书库搜索框调出系统键盘。分别在仅用 BTManager 连接并断开键盘、正常退出 KWriter 再断开、编辑时断开并等待退出三种情况下复测。若异常，请记录固件、KHP 版本、出问题的步骤及 extensions/kwriter-native 下的 session.log 和 device-check.txt。分享前遮去私人信息。

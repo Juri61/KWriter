@@ -58,11 +58,12 @@ def main():
     wrapper=out/'backend.o'
     run([zig,'cc',*flags,'-fvisibility=default','-c',ROOT/'native/standalone/fbink_backend.c','-o',wrapper],env=env)
     lib=out/'libkwriter_fbink.so'
-    run([zig,'cc',*flags,'-shared','-Wl,--gc-sections','-Wl,-s','-Wl,-soname,libkwriter_fbink.so',*objects,wrapper,'-lm','-o',lib],env=env)
+    layout=['-Wl,-T,'+str(ROOT/'native/standalone/legacy.ld')] if args.legacy else []
+    run([zig,'cc',*flags,'-shared',*layout,'-Wl,--gc-sections','-Wl,-s','-Wl,-soname,libkwriter_fbink.so',*objects,wrapper,'-lm','-o',lib],env=env)
     # Ship corresponding original source archives and the local wrapper/build sources.
     dist=out/'corresponding-source';dist.mkdir(exist_ok=True)
     for item in manifest['sources']:shutil.copy2(cache/item['archive'],dist/item['archive'])
-    for src in [MANIFEST,ROOT/'native/standalone/fbink_backend.c',ROOT/'native/standalone/fbink_backend.h',ROOT/'native/standalone/fbink_rotation.h',ROOT/'native/standalone/kindle_models.h',metrics,Path(__file__),ROOT/'scripts/audit_rime_elf.py']:shutil.copy2(src,dist/src.name)
+    for src in [MANIFEST,ROOT/'native/standalone/legacy.ld',ROOT/'native/standalone/fbink_backend.c',ROOT/'native/standalone/fbink_backend.h',ROOT/'native/standalone/fbink_rotation.h',ROOT/'native/standalone/kindle_models.h',metrics,Path(__file__),ROOT/'scripts/audit_rime_elf.py']:shutil.copy2(src,dist/src.name)
     shutil.copy2(fb/'LICENSE',dist/'FBInk-LICENSE')
     # Read-only audit uses the repository ELF parser, with this library's ABI prefix.
     audit_source=(ROOT/'scripts/audit_rime_elf.py').read_text().replace("n.startswith('kwrime_')","n.startswith('kw_fbink_')")

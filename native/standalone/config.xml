@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <extension>
-  <information><name>KWriter Native</name><version>0.3.35</version><author>KindleWriter</author><id>kwriter-native</id></information>
+  <information><name>KWriter Native</name><version>0.3.36</version><author>KindleWriter</author><id>kwriter-native</id></information>
   <menus><menu type="json" dynamic="true">menu.json</menu></menus>
 </extension>

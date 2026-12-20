@@ -1,8 +1,8 @@
-# KWriter Native 0.3.35 · Kindle 中文写作工具
+# KWriter Native 0.3.36 · Kindle 中文写作工具
 
 把一把实体键盘接到 Kindle 上，离线写日记、整理读书笔记或起草小说。KWriter 是独立运行的开源编辑器，能编辑 Markdown 和纯文本，支持中文输入、只读预览、文稿管理和写作统计。想在电脑上继续写，可以用配套的 KWriter Keep 与 Obsidian 手动互传。
 
-这是兼容预览版。此次固定候选栏去掉左右和底部边框，只留一条浅灰上边线。跟随光标仍有外框。默认自适应刷新、跟随光标。
+这是 0.3.36 兼容预览版，尚待 Kindle 8 真机确认。升级前请备份 KWriterNative，保留原安装包。请整套更新，尤其要同时替换 kindlepw2 下的主程序和两个库。桌面工具沿用 0.3.35。
 
 ## 先确认设备和键盘
 
@@ -13,7 +13,7 @@
 ## 用 USB 安装或升级
 
 1. 退出 KWriter 和 KOReader。升级前，把 Kindle 根目录下的 `KWriterNative/` 连同隐藏文件备份到电脑。自定义字体和设置如放在扩展目录，也请备份。
-2. 在电脑解压 `KWriter-0.3.35-Kindle.zip`（在 GitHub Releases 或离线分享包的 release 目录获取）。如果已看到 extensions 和 documents，直接进行下一步。
+2. 在电脑解压 `KWriter-0.3.36-Kindle.zip`。如果已看到 extensions 和 documents，直接进行下一步。
 3. 通过 USB 连接 Kindle。将以下两项复制到 Kindle 根目录下的对应位置，合并同名目录，保留其他插件、书籍和设置。请勿整目录替换或多套一层文件夹。
 
 | 安装包中的项目 | Kindle 存储中的最终位置 |
@@ -51,3 +51,10 @@
 ## 源码与许可
 
 开源分享包内含 native、obsidian-plugin、rime、scripts 和对应依赖源码。构建步骤见 docs/BUILD.md，完整操作说明见 docs/kwriter-native-pw6.md。编辑器采用 GPL-3.0-or-later，Rime 桥接和 Obsidian 插件采用 AGPL-3.0-only。词库与其他组件各自保留原许可，见 THIRD_PARTY.md 和随包声明。转发时请一并保留对应源码和许可。
+
+
+## 键盘断开与系统输入测试
+
+计划断开时，建议先按 Ctrl+Q 保存退出。编辑中如果系统报告键盘已移除，15 秒内重连原键盘可继续输入。超时会保存正文并退出，正文中待选的编码留在恢复稿里。保存失败时请重连键盘处理。如果蓝牙已断但系统仍保留输入设备，可从编辑器菜单保存退出。
+
+测试前先在书库搜索框调出系统键盘。分别在仅用 BTManager 连接并断开键盘、正常退出 KWriter 再断开、编辑时断开并等待退出三种情况下复测。若异常，请记录固件、KHP 版本、出问题的步骤及 extensions/kwriter-native 下的 session.log 和 device-check.txt。分享前遮去私人信息。

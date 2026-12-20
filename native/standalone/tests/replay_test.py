@@ -23,6 +23,21 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
         keys.write_text(''.join(key + '\n' for key in events))
         return subprocess.run([*base, *args], text=True, capture_output=True, check=check, env=dict(os.environ, KWRITER_START_BATTERY="84"))
 
+    unplug = root / '断连.md'
+    result = run(['Shift+a','Disconnect','AfterGrace','Shift+b'], '--file', str(unplug))
+    assert 'Exit: keyboard disconnected' in result.stderr and unplug.read_text()=='A', result.stderr
+    result = run(['Disconnect','Reconnect','AfterGrace','Shift+b'], '--file', str(unplug))
+    assert 'Exit: keyboard disconnected' not in result.stderr and unplug.read_text()=='AB', result.stderr
+
+    pending = root / '待选.md'
+    result = run([*'nihao','Space','n','i','Disconnect','AfterGrace'], '--file', str(pending))
+    assert 'Exit: keyboard disconnected' in result.stderr
+    assert pending.read_text()=='你好' and (root/'.待选.md.native-recovery').read_text()=='你好ni'
+    blocked = root / '阻塞.md'
+    blocked.write_text('x'*(1024*1024-1))
+    result = run(['n','i','Disconnect','AfterGrace','Reconnect','Escape','Shift+b'], '--file', str(blocked), check=False)
+    assert 'Disconnect exit cancelled' in result.stderr and blocked.read_text().count('B')==1, result.stderr
+
     run([*'nihao', 'Space', 'Shift+m', 'a', 'c', ',', 'Ctrl+s'])
     assert doc.read_text() == '你好Mac，'
     run([*'kindle', 'Shift+Space', 'Ctrl+s'])

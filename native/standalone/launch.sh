@@ -128,7 +128,7 @@ cleanup() {
     current=$(identity "/proc/$pid")
     set -- $current
     if [ "${2:-}" = "$stamp" ]; then
-      kill -CONT "$pid" 2>/dev/null || echo "GUI resume failed pid=$pid"
+      kill -CONT "$pid" 2>/dev/null && echo "GUI sent CONT pid=$pid" || echo "GUI resume failed pid=$pid"
       case "$(identity "/proc/$pid")" in
         "T $stamp") kill -CONT "$pid" 2>/dev/null || echo "GUI retry failed pid=$pid" ;;
       esac
@@ -172,7 +172,7 @@ for proc in /proc/[0-9]*; do
     [ -n "${2:-}" ] || fail "cannot identify $comm"
     case "$1" in T|t) continue ;; esac
     # Register before STOP so a signal at either instruction restores the PID.
-    echo "$pid $2" >> "$OWNED"
+    echo "$pid $2" >> "$OWNED" || fail "cannot record GUI identity"
     kill -STOP "$pid" || fail "cannot pause $comm"
     ;;
   esac

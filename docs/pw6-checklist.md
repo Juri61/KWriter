@@ -1,4 +1,4 @@
-# KWriter 0.3.35 · Kindle 真机试写
+# KWriter 0.3.36 · Kindle 真机试写
 
 ## 文稿多选与批量管理
 
@@ -92,7 +92,7 @@ Ctrl+P → 显示与输入，末尾两项分别设置刷新策略和候选位置
 
 从小鹤双拼按一次 Ctrl+Shift+空格切到自然码双拼，输入 nihk（你好）、vsgo（中国），用 Shift+U 再输 liyu 查翊。升级请合并覆盖完整程序目录，包含新版 Rime 数据和 FBInk 库。
 
-0.3.35 排查意外退出时请保留 extensions/kwriter-native 下的 session.log、session.previous.log 和 session.1.log 至 session.5.log。日志会记录启动时间、退出状态、休眠通知和监听器关闭。系统强制中止时可能没有尾部记录。
+0.3.36 排查意外退出时请保留 extensions/kwriter-native 下的 session.log、session.previous.log 和 session.1.log 至 session.5.log。日志会记录启动时间、退出状态、休眠通知和监听器关闭。系统强制中止时可能没有尾部记录。
 
 键盘对照可在空白文稿分别尝试直接输入问号、逗号后输入问号、拼音未上屏时输入问号。测试 Delete 时，把光标放在两个字中间。开启耗电诊断后 CSV 只汇总特殊按键次数，不保存按键顺序或文字。modifier_reordered 表示同一报告中修饰键后到，slash_keys 含小键盘除号，question_decoded 和 delete_decoded 统计识别结果，modified_special 统计伴随 Ctrl 或 Alt 的相关按键。
 
@@ -110,3 +110,10 @@ CSV 的 refresh_policy 依表格顺序为 0、1、2，fixed_row 为 0 跟随或 
 ### 书库封面
 
 将 documents/KWriter Native.sh 一并覆盖到 Kindle。封面内嵌在脚本头部，支持 Icon 的 Scriptlet 环境可在书库索引时读取。旧缩略图可能暂时保留。启动入口和个人文稿目录不变。
+
+
+## 键盘断开与系统输入测试
+
+计划断开时，建议先按 Ctrl+Q 保存退出。编辑中如果系统报告键盘已移除，15 秒内重连原键盘可继续输入。超时会保存正文并退出，正文中待选的编码留在恢复稿里。保存失败时请重连键盘处理。如果蓝牙已断但系统仍保留输入设备，可从编辑器菜单保存退出。
+
+测试前先在书库搜索框调出系统键盘。分别在仅用 BTManager 连接并断开键盘、正常退出 KWriter 再断开、编辑时断开并等待退出三种情况下复测。若异常，请记录固件、KHP 版本、出问题的步骤及 extensions/kwriter-native 下的 session.log 和 device-check.txt。分享前遮去私人信息。

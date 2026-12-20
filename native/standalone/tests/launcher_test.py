@@ -122,4 +122,20 @@ esac
     app.unlink()
     missing = subprocess.run(["sh", str(base / "launch.sh"), "--probe"], capture_output=True, text=True)
     assert missing.returncode != 0 and "missing executable" in missing.stderr
+    # Exercise the real cleanup loop with fake /proc identities and a mock signal sink.
+    loop = source[source.index('  while read -r pid stamp; do'):source.index('  done < "$OWNED"')+len('  done < "$OWNED"')]
+    (base / 'paused').write_text('41 100\n42 200\n43 300\n')
+    script = """
+OWNED=paused
+identity() {
+  case "$1" in
+    /proc/41) echo "T 100" ;;
+    /proc/42) echo "S 201" ;;
+    /proc/43) return 1 ;;
+  esac
+}
+mock_signal() { echo "signal $*"; }
+""" + loop.replace('kill -CONT', 'mock_signal -CONT')
+    trace = subprocess.run(['sh','-c',script],cwd=base,capture_output=True,text=True,check=True).stdout
+    assert [line for line in trace.splitlines() if line.startswith('signal ')]==['signal -CONT 41']*2
 print("launcher syntax, metadata, safety invariants and mock probe tests passed")

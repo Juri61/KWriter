@@ -275,7 +275,7 @@ Options options(int argc,char** argv){
     Options o;for(int i=1;i<argc;i++){
         std::string key=argv[i];
         if(key=="--headless")o.headless=true;else if(key=="--line-focus")o.focus=true;else if(key=="--typewriter")o.typewriter=true;else if(key=="--recover")o.recover=true;
-        else if(key=="--probe"){std::cout<<"KWriter Native 0.3.35 | independent evdev / FBInk / Rime | no device execution verified\n";std::exit(0);}
+        else if(key=="--probe"){std::cout<<"KWriter Native 0.3.36 | independent evdev / FBInk / Rime | no device execution verified\n";std::exit(0);}
         else if(key=="--check-display"){
 #ifdef KWRITER_HEADLESS
             std::cerr<<"Display check requires the Kindle build\n";
@@ -1350,6 +1350,7 @@ public:
     }
     void keyboardChanged(bool connected){
         keyboardConnected=connected;
+        disconnectAt=connected?Clock::time_point::max():Clock::now()+std::chrono::seconds(15);
         std::cerr<<(connected?"Keyboard reconnected":"Keyboard disconnected; waiting for reconnect")<<'\n';
         paint();
     }
@@ -1376,8 +1377,19 @@ public:
         }
         paint();
     }
-    void tick(){
-        auto now=Clock::now();
+    void tick(Clock::time_point now=Clock::now()){
+        if(now>=disconnectAt){
+            disconnectAt=Clock::time_point::max();
+            // Keep the live session if either text or pending composition cannot be persisted.
+            if(save()&&(raw.empty()||inputField()||writeRecovery())){
+                std::cerr<<"Exit: keyboard disconnected for 15s; saved\n";
+                quit=true;
+            }else{
+                std::cerr<<"Disconnect exit cancelled: save failed\n";
+                paint();
+            }
+            return;
+        }
         if(now>=focusTimer.deadline()){
             focusTimer.pause(now);
             recordWriting();
@@ -1406,7 +1418,7 @@ public:
         if(zoomAt)next=std::min(next,*zoomAt);
         if(statusUntil)next=std::min(next,*statusUntil);
         if(display.qualityPending())next=std::min(next,lastInput+display.idleDelay());
-        next=std::min({next,autosaveAt(),focusTimer.deadline()});
+        next=std::min({next,autosaveAt(),focusTimer.deadline(),disconnectAt});
         if(next==Clock::time_point::max())return -1;
         auto ms=std::chrono::ceil<std::chrono::milliseconds>(next-Clock::now()).count();return int(std::clamp<long long>(ms,0,60000));
     }
@@ -1432,6 +1444,7 @@ private:
     }
     LanExport lan;
     bool keyboardConnected=true;
+    Clock::time_point disconnectAt=Clock::time_point::max();
     std::optional<std::string> recoveryBytes;std::vector<int> candidatePages{0};bool english=false,available=false,latinWord=false,typewriter=false,modified=false,recoveryDirty=false;
     bool saveBlocked=false,shutDown=false;
     bool distractionFree=false;
@@ -3369,11 +3382,15 @@ private:
         }
         return true;
     }
-    void writeRecovery(){
-        if(!recoveryDirty&&!modified&&(raw.empty()||inputField()))return;
+    bool writeRecovery(){
+        if(!recoveryDirty&&!modified&&(raw.empty()||inputField()))return true;
         std::string bytes=doc.text();
+        if(!inputField()&&bytes.size()+raw.size()>1024*1024&&!raw.empty()){
+            status="恢复稿过大，请重连键盘";return false;
+        }
         if(!inputField()&&bytes.size()+raw.size()<=1024*1024)bytes.insert(doc.caret(),raw);
-        if(!store.recovery(bytes)){status="恢复稿写入失败，另存 Ctrl+Shift+S";}else{recoveryBytes=std::move(bytes);recoveryDirty=false;}
+        if(!store.recovery(bytes)){status="恢复稿写入失败，另存 Ctrl+Shift+S";return false;}
+        recoveryBytes=std::move(bytes);recoveryDirty=false;return true;
     }
     int candidateHeight()const{return 2*bodyLh()+16;}
     void paintCandidates(Scene& frame,int caretX,int caretY,int top,int bottom,bool docked=false){
@@ -3928,7 +3945,7 @@ private:
         if(showFooter){
             add("bottomRule","",{pad,footerTop+5,w-48,1},0,136);
             const int y=h-pad-rowh;
-            const auto message=!keyboardConnected?"键盘已断开，等待自动重连":!status.empty()?status:transientStatus;
+            const auto message=!keyboardConnected?(disconnectAt==Clock::time_point::max()?"保存失败，请重连键盘":"键盘断开，15 秒内未重连将保存退出"):!status.empty()?status:transientStatus;
             if(!message.empty()){
                 add("footer",layoutText(message,w-56,measure()).rows.front().text,{pad,y,w-48,rowh});
             }else if(!distractionFree){
@@ -3993,6 +4010,9 @@ int main(int argc,char** argv){
             while(std::getline(input,line)&&!app.quit){
                 if(line.empty()||line[0]=='#')continue;
 #ifdef KWRITER_HEADLESS
+                if(line=="Disconnect"){app.keyboardChanged(false);continue;}
+                if(line=="Reconnect"){app.keyboardChanged(true);continue;}
+                if(line=="AfterGrace"){app.tick(Clock::now()+std::chrono::seconds(16));continue;}
                 if(line.compare(0,8,"Battery ")==0){app.simulateBattery(std::stoi(line.substr(8)));continue;}
                 if(line.compare(0,5,"Full ")==0){app.simulateFull(std::stoi(line.substr(5)));continue;}
                 if(line.compare(0,7,"Charge ")==0){app.simulateCharge(std::stoi(line.substr(7)));continue;}

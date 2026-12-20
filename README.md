@@ -4,7 +4,7 @@
 
 接上实体键盘，在墨水屏上离线写作。KWriter 可以把随手记下的一段话收进素材卡，按章节写初稿，再把排好顺序的章节合成一份 Markdown。文稿保存在 Kindle 本地，也可以传到 Obsidian 继续修改。
 
-[Releases](https://github.com/Juri61/KWriter/releases) · **0.3.35 兼容预览** · [安装与首次试写](docs/START-HERE.zh-CN.md) · [键盘配置](docs/KHP.md) · [完整手册](docs/kwriter-native-pw6.md) · [更新记录](CHANGELOG.md)
+[Releases](https://github.com/Juri61/KWriter/releases) · [**0.3.36 兼容预览**](https://github.com/Juri61/KWriter/releases/tag/v0.3.36) · [下载 Kindle 安装包](https://github.com/Juri61/KWriter/releases/download/v0.3.36/KWriter-0.3.36-Kindle.zip) · [安装与首次试写](docs/START-HERE.zh-CN.md) · [键盘配置](docs/KHP.md) · [完整手册](docs/kwriter-native-pw6.md) · [更新记录](CHANGELOG.md)
 
 > 需要已越狱的 Kindle、Scriptlet 或 KUAL，以及可用的实体键盘。蓝牙键盘需另装 KHP。升级前请备份 `KWriterNative/`，包括隐藏文件。
 
