@@ -3,6 +3,12 @@ schema_list:
   - schema: kwriter_full
   - schema: kwriter_sogou
   - schema: kwriter_flypy
+  - schema: kwriter_natural
   - schema: kwriter_wubi86
+  - schema: kwriter_wubi98
+  - schema: kwriter_full_correct
+  - schema: kwriter_sogou_correct
+  - schema: kwriter_flypy_correct
+  - schema: kwriter_natural_correct
 menu:
   page_size: 5

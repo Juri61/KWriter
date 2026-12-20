@@ -8,7 +8,7 @@
 
 namespace kwriter {
 struct WritingDay {
-    std::uint64_t seconds=0, words=0;
+    std::uint64_t seconds=0, words=0, characters=0, withPunctuation=0;
 };
 
 // Offsets are in local calendar days (rather than multiples of 24 hours).

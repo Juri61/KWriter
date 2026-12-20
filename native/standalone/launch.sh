@@ -1,9 +1,13 @@
 #!/bin/sh
-# Experimental MediaTek Kindle build. No services, power settings or mapper are
+# Experimental Kindle build. No services, power settings or mapper are
 # stopped. Process suspension is restored only for identities we suspended.
 set -u
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
 APP="$HERE/kwriter-native"
+# The kernel loader determines the ABI even on devices with upgraded firmware.
+if [ ! -e /lib/ld-linux-armhf.so.3 ] && [ -e /lib/ld-linux.so.3 ]; then
+  APP="$HERE/kindlepw2/kwriter-native"
+fi
 DOCS=/mnt/us/KWriterNative/documents
 MODE=${1:-}
 fail() { echo "KWriter Native: $*" >&2; exit 1; }
@@ -12,18 +16,35 @@ case "$MODE" in
   *) fail "choose the KWriter Native library entry or explicit probe/editor action" ;;
 esac
 if [ "$MODE" != --probe ] && [ "$MODE" != --check-device ]; then
+  for i in 4 3 2 1; do
+    if [ -f "$HERE/session.$i.log" ]; then
+      mv -f "$HERE/session.$i.log" "$HERE/session.$((i+1)).log"
+    fi
+  done
+  if [ -f "$HERE/session.previous.log" ]; then
+    mv -f "$HERE/session.previous.log" "$HERE/session.1.log"
+  fi
   if [ -f "$HERE/session.log" ]; then
     mv -f "$HERE/session.log" "$HERE/session.previous.log"
   fi
   exec > "$HERE/session.log" 2>&1
+  date "+Session start %Y-%m-%d %H:%M:%S"
 fi
 [ -x "$APP" ] || fail "missing executable $APP"
 check_display() {
+  echo "Runtime: $APP"
   if [ -r /etc/prettyversion.txt ]; then
     printf 'Firmware: '
     sed -n '1p' /etc/prettyversion.txt
   fi
-  "$APP" --check-display
+  report=$("$APP" --check-display)
+  result=$?
+  printf '%s\n' "$report"
+  case "$report" in
+    *"Display: KO"[123]" ("*) export KWRITER_OASIS=1 ;;
+    *) unset KWRITER_OASIS ;;
+  esac
+  return "$result"
 }
 if [ "$MODE" = --check-device ]; then
   check_display > "$HERE/device-check.txt" 2>&1
@@ -102,18 +123,24 @@ cleanup() {
   # Listener EOF and concurrent power events must not interrupt restoration.
   trap '' HUP INT TERM
   [ -z "$CHILD" ] || { kill -TERM "$CHILD" 2>/dev/null || :; wait "$CHILD" 2>/dev/null || :; }
-  [ -z "$MONITOR" ] || { kill -TERM "$MONITOR" 2>/dev/null || :; wait "$MONITOR" 2>/dev/null || :; }
-  [ -z "$LISTENER" ] || { kill -TERM "$LISTENER" 2>/dev/null || :; wait "$LISTENER" 2>/dev/null || :; }
+  # Restore the shell before waiting on any power-event helper.
   while read -r pid stamp; do
     current=$(identity "/proc/$pid")
     set -- $current
-    [ "${2:-}" = "$stamp" ] && kill -CONT "$pid" 2>/dev/null || :
+    if [ "${2:-}" = "$stamp" ]; then
+      kill -CONT "$pid" 2>/dev/null || echo "GUI resume failed pid=$pid"
+      case "$(identity "/proc/$pid")" in
+        "T $stamp") kill -CONT "$pid" 2>/dev/null || echo "GUI retry failed pid=$pid" ;;
+      esac
+    fi
   done < "$OWNED"
+  [ -z "$MONITOR" ] || { kill -TERM "$MONITOR" 2>/dev/null || :; wait "$MONITOR" 2>/dev/null || :; }
+  [ -z "$LISTENER" ] || { kill -TERM "$LISTENER" 2>/dev/null || :; wait "$LISTENER" 2>/dev/null || :; }
   rm -f "$RUN/events" "$OWNED"
   rmdir "$RUN" 2>/dev/null || :
 }
 trap cleanup EXIT
-trap 'exit 143' TERM HUP
+trap 'echo "Launcher received TERM or HUP"; exit 143' TERM HUP
 trap 'exit 130' INT
 mkfifo "$RUN/events" || fail "cannot create power event pipe"
 PARENT=$$
@@ -121,8 +148,9 @@ PARENT=$$
 # side polls. Listener death/EOF also ends the session instead of losing safety.
 (
   while IFS= read -r event; do
-    case "$event" in *goingToScreenSaver*|*readyToSuspend*) kill -TERM "$PARENT"; exit ;; esac
+    case "$event" in *goingToScreenSaver*|*readyToSuspend*) echo "Power event: sleep or screensaver"; kill -TERM "$PARENT"; exit ;; esac
   done < "$RUN/events"
+  echo "Power event listener EOF"
   kill -TERM "$PARENT" 2>/dev/null || :
 ) &
 MONITOR=$!
@@ -167,6 +195,7 @@ if [ "$MODE" = --experimental-recover ]; then set -- "$@" --recover; fi
 CHILD=$!
 wait "$CHILD"
 RESULT=$?
+echo "Editor exit status=$RESULT"
 CHILD=
 if [ "$RESULT" = 0 ] && [ "$MODE" = --experimental-recover ]; then
   rm -f "$HERE/recover-next.txt"

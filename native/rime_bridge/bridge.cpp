@@ -36,16 +36,20 @@ std::string quote(const char* value) {
   }
   return s+'"';
 }
-void initialize(const char* shared,const char* user) {
+void initialize(const char* shared,const char* user,bool deploying=false) {
   if(!shared||!user||!*shared||!*user)throw std::runtime_error("Rime directories required");
   if(initialized) {
     if(shared_dir==shared && user_dir==user)return;
     if(!sessions.empty())throw std::runtime_error("another Rime user directory is active");
     api->finalize();initialized=false;
   }
-  shared_dir=shared;user_dir=user;build_dir=shared_dir+"/build";staging_dir=user_dir+"/build";
+  shared_dir=shared;user_dir=user;build_dir=shared_dir+"/build";
+  // A legacy user build must not shadow the dictionary from a newer install.
+  // The deploy tool still writes generated assets to the user's build directory.
+  const bool bundled=!deploying&&std::filesystem::is_regular_file(build_dir+"/default.yaml");
+  staging_dir=bundled?build_dir:user_dir+"/build";
   std::filesystem::create_directories(user_dir);
-  std::filesystem::create_directories(staging_dir);
+  if(!bundled)std::filesystem::create_directories(staging_dir);
   api=rime_get_api();
   if(!api||!RIME_API_AVAILABLE(api,candidate_list_from_index))throw std::runtime_error("Rime API too old");
   RIME_STRUCT(RimeTraits,traits);
@@ -100,9 +104,9 @@ int kwrime_snapshot(void* handle,int offset,int limit,char* out,size_t cap) {
   try {
     auto* s=valid(handle);if(offset<0||offset>4096||limit<1||limit>64)return -1;
     std::string raw=api->get_input(s->id)?api->get_input(s->id):"",preedit;
-    RIME_STRUCT(RimeContext,ctx);
-    if(api->get_context(s->id,&ctx)) {preedit=ctx.composition.preedit?ctx.composition.preedit:"";api->free_context(&ctx);}
-    std::string json="{\"raw\":"+quote(raw.c_str())+",\"preedit\":"+quote(preedit.c_str())+",\"candidates\":[";
+    int cursor=0; RIME_STRUCT(RimeContext,ctx);
+    if(api->get_context(s->id,&ctx)) {cursor=ctx.composition.cursor_pos;preedit=ctx.composition.preedit?ctx.composition.preedit:"";api->free_context(&ctx);}
+    std::string json="{\"cursor\":"+std::to_string(cursor)+",\"raw\":"+quote(raw.c_str())+",\"preedit\":"+quote(preedit.c_str())+",\"candidates\":[";
     bool more=false;RimeCandidateListIterator it{};
     if(api->candidate_list_from_index(s->id,&it,offset)) {
       int count=0;
@@ -127,7 +131,7 @@ void kwrime_destroy(void* handle) {
 }
 int kwrime_deploy(const char* shared,const char* user,char* error,size_t cap) {
   try {if(!sessions.empty())throw std::runtime_error("close Rime sessions before deployment");
-    initialize(shared,user);
+    initialize(shared,user,true);
     api->deployer_initialize(nullptr);
     const bool ok=api->deploy();api->finalize();initialized=false;
     if(!ok)throw std::runtime_error("Rime deployment failed");return 1;

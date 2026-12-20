@@ -16,6 +16,16 @@ int kw_internal_fbink_advance(const FBInkOTConfig *cfg, unsigned cp)
     return iroundf(stbtt_ScaleForPixelHeight(font, (float)cfg->size_px) * (float)advance);
 }
 
+int kw_internal_fbink_ink_edge(const FBInkOTConfig *cfg,unsigned cp,int right)
+{
+    const FBInkOTFonts *fonts=cfg->font;
+    const stbtt_fontinfo *font=fonts->otRegular;
+    const float scale=stbtt_ScaleForPixelHeight(font,(float)cfg->size_px);
+    int left,end;
+    stbtt_GetCodepointBitmapBox(font,(int)cp,scale,scale,&left,NULL,&end,NULL);
+    return right?end:left;
+}
+
 int kw_internal_fbink_has_glyph(const FBInkOTConfig *cfg, unsigned cp)
 {
     const FBInkOTFonts *fonts = cfg->font;
@@ -23,22 +33,22 @@ int kw_internal_fbink_has_glyph(const FBInkOTConfig *cfg, unsigned cp)
 }
 
 /* Glyph masks are cached by font pointer, size and glyph. The process serves a
- * single font and is single-threaded. No screen-sized buffer is required. */
+ * single display and is single-threaded. No screen-sized buffer is required. */
 typedef struct {
+    const stbtt_fontinfo *font;
+    unsigned size;
     int glyph, width, height, left, top;
     unsigned char *mask;
     bool used;
 } KWGlyph;
 static KWGlyph kw_glyphs[256];
-static const stbtt_fontinfo *kw_mask_font;
-static unsigned kw_mask_size;
 
 void kw_internal_fbink_reset_glyphs(void)
 {
     for(size_t i=0;i<256;++i){free(kw_glyphs[i].mask);kw_glyphs[i]=(KWGlyph){0};}
-    kw_mask_font=NULL;kw_mask_size=0;
 }
-int kw_internal_fbink_oriented_text(int fd,const FBInkOTConfig *cfg,unsigned physical_w,unsigned physical_h,
+int kw_internal_fbink_oriented_text(int fd,const FBInkOTConfig *cfg,const FBInkOTConfig *fallback,unsigned fallback_count,
+                                    unsigned physical_w,unsigned physical_h,
                                     unsigned rotation,int x,int y,unsigned w,unsigned h,
                                     const char *text,uint8_t fg,uint8_t bg,int style)
 {
@@ -46,10 +56,6 @@ int kw_internal_fbink_oriented_text(int fd,const FBInkOTConfig *cfg,unsigned phy
     if(!isFbMapped&&memmap_fb(fd)!=EXIT_SUCCESS)return -EIO;
     const FBInkOTFonts *fonts=cfg->font;
     const stbtt_fontinfo *font=fonts->otRegular;
-    if(kw_mask_font!=font||kw_mask_size!=cfg->size_px){
-        kw_internal_fbink_reset_glyphs();
-        kw_mask_font=font;kw_mask_size=cfg->size_px;
-    }
     const float scale=stbtt_ScaleForPixelHeight(font,(float)cfg->size_px);
     int asc,desc,gap;
     stbtt_GetFontVMetrics(font,&asc,&desc,&gap);
@@ -60,12 +66,21 @@ int kw_internal_fbink_oriented_text(int fd,const FBInkOTConfig *cfg,unsigned phy
     int pen=0;
     for(size_t at=0;text[at]&&pen<(int)w;){
         const int cp=(int)u8_nextchar2(text,&at);
-        const int glyph=stbtt_FindGlyphIndex(font,cp);
-        KWGlyph *g=&kw_glyphs[(unsigned)glyph%256];
-        if(!g->used||g->glyph!=glyph){
+        FBInkOTConfig face=*cfg;
+        const stbtt_fontinfo *glyph_font=font;
+        int glyph=stbtt_FindGlyphIndex(font,cp);
+        for(unsigned i=0;!glyph&&i<fallback_count;++i){
+            const FBInkOTFonts *other=fallback[i].font;
+            glyph=stbtt_FindGlyphIndex(other->otRegular,cp);
+            if(glyph){glyph_font=other->otRegular;face.font=fallback[i].font;}
+        }
+        const unsigned bucket=((unsigned)glyph*31u+cfg->size_px+(unsigned)((uintptr_t)glyph_font>>4))%256u;
+        KWGlyph *g=&kw_glyphs[bucket];
+        if(!g->used||g->font!=glyph_font||g->size!=cfg->size_px||g->glyph!=glyph){
             free(g->mask);
-            *g=(KWGlyph){.glyph=glyph,.used=true};
-            g->mask=stbtt_GetGlyphBitmap(font,scale,scale,glyph,&g->width,&g->height,&g->left,&g->top);
+            const float glyph_scale=stbtt_ScaleForPixelHeight(glyph_font,(float)cfg->size_px);
+            *g=(KWGlyph){.font=glyph_font,.size=cfg->size_px,.glyph=glyph,.used=true};
+            g->mask=stbtt_GetGlyphBitmap(glyph_font,glyph_scale,glyph_scale,glyph,&g->width,&g->height,&g->left,&g->top);
         }
         if(g->mask)for(int row=0;row<g->height;++row){
             const int dy=baseline+g->top+row;
@@ -90,7 +105,7 @@ int kw_internal_fbink_oriented_text(int fd,const FBInkOTConfig *cfg,unsigned phy
                 put_pixel(coords,&levels[gray],true);
             }
         }
-        pen+=kw_internal_fbink_advance(cfg,(unsigned)cp);
+        pen+=kw_internal_fbink_advance(&face,(unsigned)cp);
     }
     return 0;
 }

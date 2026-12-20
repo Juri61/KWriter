@@ -1,7 +1,7 @@
 # Converted from the bundled licensed Wanxiang dictionary; see THIRD_PARTY_NOTICES.md
 ---
 name: kwriter
-version: "1.0"
+version: "1.1"
 sort: by_weight
 use_preset_vocabulary: false
 ...
@@ -1533,7 +1533,7 @@ use_preset_vocabulary: false
 上述	shang shu	58
 程序	cheng xu	58
 没想到	mei xiang dao	58
-她们	ta men	58
+她们	ta men	200
 只不过	zhi bu guo	58
 二载	er zai	57
 好看	hao kan	57
@@ -7560,7 +7560,7 @@ use_preset_vocabulary: false
 残酷	can ku	31
 减少了	jian shao le	31
 讲座	jiang zuo	31
-姐妹	jie mei	31
+姐妹	jie mei	32
 看懂	kan dong	31
 你都	ni dou	31
 仁	ren	31
@@ -56704,7 +56704,7 @@ use_preset_vocabulary: false
 腻子	ni zi	14
 弄不好	nong bu hao	14
 女明星	nv ming xing	14
-女权主义	nv quan zhu yi	14
+女权主义	nv quan zhu yi	32
 飘荡	piao dang	14
 平高	ping gao	14
 平了	ping le	14
@@ -59412,7 +59412,7 @@ use_preset_vocabulary: false
 李明轩	li ming xuan	14
 李荣浩	li rong hao	14
 莉丝	li si	14
-恋爱脑	lian ai nao	14
+恋爱脑	lian ai nao	32
 连通	lian tong	14
 联网设备	lian wang she bei	14
 靓妹	liang mei	14
@@ -62084,7 +62084,7 @@ use_preset_vocabulary: false
 最后一轮	zui hou yi lun	14
 最近两	zui jin liang	14
 坐满了	zuo man le	14
-爱女	ai nv	14
+爱女	ai nv	32
 矮子	ai zi	14
 把玩	ba wan	14
 摆摆手	bai bai shou	14
@@ -68665,7 +68665,7 @@ use_preset_vocabulary: false
 将其中	jiang qi zhong	14
 将收到	jiang shou dao	14
 交作业	jiao zuo ye	14
-姐弟	jie di	14
+姐弟	jie di	55
 捷克斯洛	jie ke si luo	14
 届世界杯	jie shi jie bei	14
 接受到	jie shou dao	14
@@ -77976,7 +77976,7 @@ use_preset_vocabulary: false
 您知道	nin zhi dao	13
 疟疾	nue ji	13
 女上	nv shang	13
-女性主义	nv xing zhu yi	13
+女性主义	nv xing zhu yi	32
 拍到了	pai dao le	13
 培训员	pei xun yuan	13
 培养成	pei yang cheng	13
@@ -99054,7 +99054,7 @@ use_preset_vocabulary: false
 能力弱	neng li ruo	13
 泥路	ni lu	13
 你这样的	ni zhe yang de	13
-女宝	nv bao	13
+女宝	nv bao	32
 拍了拍我	pai le pai wo	13
 盆景	pen jing	13
 皮包公司	pi bao gong si	13
@@ -112853,7 +112853,7 @@ use_preset_vocabulary: false
 牛筋丸	niu jin wan	12
 牛奶是	niu nai shi	12
 牛肉馅	niu rou xian	12
-女儿们	nv er men	12
+女儿们	nv er men	55
 女款	nv kuan	12
 女选手	nv xuan shou	12
 牌坊	pai fang	12
@@ -168473,7 +168473,7 @@ use_preset_vocabulary: false
 学有所成	xue you suo cheng	12
 雅号	ya hao	12
 衙署	ya shu	12
-厌女	yan nv	12
+厌女	yan nv	32
 盐味	yan wei	12
 杨氏	yang shi	12
 杨政	yang zheng	12
@@ -208674,7 +208674,7 @@ use_preset_vocabulary: false
 女神转生	nv shen zhuan sheng	11
 女生吧	nv sheng ba	11
 女生拒绝	nv sheng ju jue	11
-女性视角	nv xing shi jiao	11
+女性视角	nv xing shi jiao	32
 女研究生	nv yan jiu sheng	11
 女子高中	nv zi gao zhong	11
 趴地	pa di	11
@@ -263985,7 +263985,7 @@ use_preset_vocabulary: false
 信用增利	xin yong zeng li	11
 心脏和肺	xin zang he fei	11
 新专辑中	xin zhuan ji zhong	11
-性别偏见	xing bie pian jian	11
+性别偏见	xing bie pian jian	32
 幸当时	xing dang shi	11
 幸福时刻	xing fu shi ke	11
 型号尺寸	xing hao chi cun	11
@@ -282747,7 +282747,7 @@ use_preset_vocabulary: false
 妇女工作	fu nv gong zuo	11
 夫妻会	fu qi hui	11
 付钱时	fu qian shi	11
-父权社会	fu quan she hui	11
+父权社会	fu quan she hui	32
 辐射值	fu she zhi	11
 赴泰国	fu tai guo	11
 服务出口	fu wu chu kou	11
@@ -305399,7 +305399,7 @@ use_preset_vocabulary: false
 嵲	nie	7
 噙	qin	7
 嗜	shi	7
-窣	su	7
+窣	su	13
 悌	ti	7
 嶟	zun	7
 犴	an	7
@@ -305944,7 +305944,7 @@ use_preset_vocabulary: false
 莿	ci	6
 呔	dai	6
 扶	fu	6
-舸	ge	6
+舸	ge	19
 锢	gu	6
 貉	hao	6
 湟	huang	6
@@ -308402,7 +308402,7 @@ use_preset_vocabulary: false
 甎	zhuan	4
 噜	lu	4
 毎	mei	4
-妳	ni	4
+妳	ni	230
 黍	shu	4
 竵	wai	4
 缬	xie	4
@@ -308620,7 +308620,7 @@ use_preset_vocabulary: false
 婂	mian	4
 胮	pang	4
 腁	pian	4
-闝	piao	4
+闝	piao	23
 绮	qi	4
 帹	sha	4
 舢	shan	4
@@ -323356,7 +323356,7 @@ use_preset_vocabulary: false
 禊	xi	1
 稧	xi	1
 穸	xi	1
-窸	xi	1
+窸	xi	12
 粞	xi	1
 糦	xi	1
 緆	xi	1
@@ -325205,7 +325205,7 @@ use_preset_vocabulary: false
 缢	yi	1
 羛	yi	1
 羠	yi	1
-翊	yi	1
+翊	yi	26
 翳	yi	1
 耴	yi	1
 肄	yi	1
@@ -327351,3 +327351,1437 @@ use_preset_vocabulary: false
 糳	zuo	1
 苲	zuo	1
 諎	zuo	1
+松松垮垮	song song kua kua	11
+六六八八	liu liu ba ba	11
+妈妈宝宝	ma ma bao bao	11
+稀稀拉拉	xi xi la la	11
+庸庸碌碌	yong yong lu lu	11
+叽叽歪歪	ji ji wai wai	11
+一一八八	yi yi ba ba	10
+分分钟钟	fen fen zhong zhong	10
+和和气气	he he qi qi	10
+暖暖和和	nuan nuan huo huo	10
+吱吱呀呀	zhi zhi ya ya	10
+郁郁葱葱	yu yu cong cong	10
+原原本本	yuan yuan ben ben	10
+清清爽爽	qing qing shuang shuang	10
+啰啰嗦嗦	luo luo suo suo	10
+鬼鬼祟祟	gui gui sui sui	10
+姐姐哥哥	jie jie ge ge	10
+六六九九	liu liu jiu jiu	10
+软软甜甜	ruan ruan tian tian	10
+朦朦胧胧	meng meng long long	10
+婆婆公公	po po gong gong	10
+破破旧旧	po po jiu jiu	10
+乐乐和和	le le he he	10
+猫猫狗狗	mao mao gou gou	10
+二二一一	er er yi yi	10
+七七九九	qi qi jiu jiu	10
+七七六六	qi qi liu liu	10
+七七一一	qi qi yi yi	10
+团团伙伙	tuan tuan huo huo	10
+一一六六	yi yi liu liu	10
+唱唱跳跳	chang chang tiao tiao	10
+二二四四	er er si si	10
+好好聊聊	hao hao liao liao	10
+玩玩闹闹	wan wan nao nao	10
+吃吃睡睡	chi chi shui shui	10
+甜甜腻腻	tian tian ni ni	10
+溜溜达达	liu liu da da	10
+瘦瘦弱弱	shou shou ruo ruo	10
+说说笑笑	shuo shuo xiao xiao	10
+九九八八	jiu jiu ba ba	10
+一一七七	yi yi qi qi	10
+踉踉跄跄	liang liang qiang qiang	10
+板板正正	ban ban zheng zheng	10
+冷冷清清	leng leng qing qing	10
+文文弱弱	wen wen ruo ruo	10
+悠悠哉哉	you you zai zai	10
+祖祖辈辈	zu zu bei bei	10
+浅浅淡淡	qian qian dan dan	10
+摔摔打打	shuai shuai da da	10
+长长久久	chang chang jiu jiu	10
+恍恍惚惚	huang huang hu hu	10
+好好算算	hao hao suan suan	10
+八八七七	ba ba qi qi	10
+八八四四	ba ba si si	10
+二二零零	er er ling ling	10
+二二六六	er er liu liu	10
+勾勾画画	gou gou hua hua	10
+好好做做	hao hao zuo zuo	10
+六六五五	liu liu wu wu	10
+七七四四	qi qi si si	10
+七七五五	qi qi wu wu	10
+三三九九	san san jiu jiu	10
+四四八八	si si ba ba	10
+五五七七	wu wu qi qi	10
+一一零零	yi yi ling ling	10
+一一三三	yi yi san san	10
+热热闹闹	re re nao nao	10
+吞吞吐吐	tun tun tu tu	10
+二二九九	er er jiu jiu	10
+二二七七	er er qi qi	10
+黑黑瘦瘦	hei hei shou shou	10
+开开合合	kai kai he he	10
+七七二二	qi qi er er	10
+七七零零	qi qi ling ling	10
+七七三三	qi qi san san	10
+三三八八	san san ba ba	10
+三三零零	san san ling ling	10
+三三七七	san san qi qi	10
+三三一一	san san yi yi	10
+四四二二	si si er er	10
+四四九九	si si jiu jiu	10
+四四七七	si si qi qi	10
+四四一一	si si yi yi	10
+香香酥酥	xiang xiang su su	10
+纷纷扰扰	fen fen rao rao	10
+妹妹哥哥	mei mei ge ge	10
+唠唠叨叨	lao lao dao dao	10
+清清白白	qing qing bai bai	10
+挑挑选选	tiao tiao xuan xuan	10
+温温吞吞	wen wen tun tun	10
+卿卿我我	qing qing wo wo	10
+宝宝便便	bao bao bian bian	10
+悄悄咪咪	qiao qiao mi mi	10
+踢踢踏踏	ti ti ta ta	10
+正正规规	zheng zheng gui gui	10
+纠纠缠缠	jiu jiu chan chan	10
+看看星星	kan kan xing xing	10
+嘁嘁喳喳	qi qi zha zha	10
+清清浅浅	qing qing qian qian	10
+疏疏落落	shu shu luo luo	10
+争争吵吵	zheng zheng chao chao	10
+正正经经	zheng zheng jing jing	10
+吃吃停停	chi chi ting ting	10
+公公婆婆	gong gong po po	10
+叮叮咣咣	ding ding guang guang	10
+定定心心	ding ding xin xin	10
+美美满满	mei mei man man	10
+闪闪亮亮	shan shan liang liang	10
+微微点点	wei wei dian dian	10
+细细软软	xi xi ruan ruan	10
+白白胖胖	bai bai pang pang	9
+滴滴答答	di di da da	9
+服服帖帖	fu fu tie tie	9
+八八六六	ba ba liu liu	9
+八八三三	ba ba san san	9
+八八五五	ba ba wu wu	9
+八八一一	ba ba yi yi	9
+二二八八	er er ba ba	9
+二二五五	er er wu wu	9
+九九七七	jiu jiu qi qi	9
+九九三三	jiu jiu san san	9
+九九五五	jiu jiu wu wu	9
+九九一一	jiu jiu yi yi	9
+六六零零	liu liu ling ling	9
+六六三三	liu liu san san	9
+四四零零	si si ling ling	9
+五五九九	wu wu jiu jiu	9
+五五四四	wu wu si si	9
+五五一一	wu wu yi yi	9
+着着实实	zhe zhuo shi shi	9
+婆婆妈妈	po po ma ma	9
+吭吭哧哧	keng keng chi chi	9
+正正方方	zheng zheng fang fang	9
+四四方方	si si fang fang	9
+哭哭闹闹	ku ku nao nao	9
+亲亲密密	qin qin mi mi	9
+时时事事	shi shi shi shi	9
+矜矜业业	jin jin ye ye	9
+香香浓浓	xiang xiang nong nong	9
+宝宝屁屁	bao bao pi pi	9
+红红白白	hong hong bai bai	9
+滋滋啦啦	zi zi la la	9
+神神秘秘	shen shen mi mi	9
+蹦蹦跶跶	beng beng da da	9
+抄抄写写	chao chao xie xie	9
+重重复复	chong chong fu fu	9
+呼呼喝喝	hu hu he he	9
+妈妈抱抱	ma ma bao bao	9
+好好唠唠	hao hao lao lao	9
+笑笑闹闹	xiao xiao nao nao	9
+趔趔趄趄	lie lie qie ju	9
+慵慵懒懒	yong yong lan lan	9
+恩恩怨怨	en en yuan yuan	9
+高高矮矮	gao gao ai ai	9
+弯弯道道	wan wan dao dao	9
+白白净净	bai bai jing jing	9
+咿咿呀呀	yi yi ya ya	9
+嘈嘈杂杂	cao cao za za	9
+呆呆萌萌	dai dai meng meng	9
+绝绝对对	jue jue dui dui	9
+乱乱哄哄	luan luan hong hong	9
+洗洗晒晒	xi xi shai shai	9
+叮叮当当	ding ding dang dang	9
+卡卡角角	ka ka jiao jiao	9
+疯疯傻傻	feng feng sha sha	9
+缠缠绕绕	chan chan rao rao	9
+哼哼唧唧	heng heng ji ji	9
+假假虚虚	jia jia xu xu	9
+忐忐忑忑	tan tan te te	9
+挑挑拣拣	tiao tiao jian jian	9
+圆圆滚滚	yuan yuan gun gun	9
+冰冰凉凉	bing bing liang liang	9
+温温柔柔	wen wen rou rou	9
+滴滴嗒嗒	di di da da	9
+跑跑停停	pao pao ting ting	9
+这这那那	zhe zhe na na	9
+软软糯糯	ruan ruan nuo nuo	9
+颤颤抖抖	chan chan dou dou	9
+缝缝补补	feng feng bu bu	9
+弯弯曲曲	wan wan qu qu	9
+晕晕乎乎	yun yun hu hu	9
+滴滴点点	di di dian dian	9
+舒舒坦坦	shu shu tan tan	9
+憨憨傻傻	han han sha sha	9
+坦坦然然	tan tan ran ran	9
+虚虚实实	xu xu shi shi	9
+爸爸抱抱	ba ba bao bao	9
+嗨嗨皮皮	hai hai pi pi	9
+神神道道	shen shen dao dao	9
+道道地地	dao dao di di	9
+忙忙活活	mang mang huo huo	9
+清清秀秀	qing qing xiu xiu	9
+透透彻彻	tou tou che che	9
+丁丁当当	ding ding dang dang	9
+铿铿锵锵	keng keng qiang qiang	9
+青青翠翠	qing qing cui cui	9
+合合分分	he he fen fen	9
+浓浓淡淡	nong nong dan dan	9
+跳跳蹦蹦	tiao tiao beng beng	9
+挑挑捡捡	tiao tiao jian jian	9
+好好说说	hao hao shuo shuo	9
+肥肥白白	fei fei bai bai	9
+生生灭灭	sheng sheng mie mie	9
+瘦瘦长长	shou shou chang chang	9
+丝丝拉拉	si si la la	9
+拖拖沓沓	tuo tuo ta da	9
+颤颤微微	chan chan wei wei	8
+读读写写	du du xie xie	8
+窸窸窣窣	xi xi su su	80
+吵吵嚷嚷	chao chao rang rang	8
+放放心心	fang fang xin xin	8
+蓊蓊郁郁	weng weng yu yu	8
+喜喜欢欢	xi xi huan huan	8
+死死生生	si si sheng sheng	8
+风风光光	feng feng guang guang	8
+毕毕剥剥	bi bi bao bo	8
+哽哽咽咽	geng geng ye yan	8
+汲汲遑遑	ji ji huang huang	8
+急急火火	ji ji huo huo	8
+呜呜啊啊	wu wu a a	8
+寻寻觅觅	xun xun mi mi	8
+朝朝夕夕	zhao zhao xi xi	8
+嘀嘀嗒嗒	di di da da	8
+是是非非	shi shi fei fei	8
+搬搬抬抬	ban ban tai tai	8
+高高下下	gao gao xia xia	8
+好好淘淘	hao hao tao tao	8
+朴朴实实	pu pu shi shi	8
+温温暖暖	wen wen nuan nuan	8
+正正反反	zheng zheng fan fan	8
+轻轻浅浅	qing qing qian qian	8
+巴巴适适	ba ba shi shi	8
+短短长长	duan duan chang chang	8
+哼哼叽叽	heng heng ji ji	8
+叽叽哝哝	ji ji nong nong	8
+凉凉快快	liang liang kuai kuai	8
+疑疑惑惑	yi yi huo huo	8
+吱吱扭扭	zhi zhi niu niu	8
+工工整整	gong gong zheng zheng	8
+本本分分	ben ben fen fen	8
+叽叽哇哇	ji ji wa wa	8
+青青绿绿	qing qing lv lv	8
+哥哥弟弟	ge ge di di	8
+沸沸腾腾	fei fei teng teng	8
+嘎嘎吱吱	ga ga zhi zhi	8
+坡坡坎坎	po po kan kan	8
+牵牵绊绊	qian qian ban ban	8
+晕晕忽忽	yun yun hu hu	8
+涨涨跌跌	zhang zhang die die	8
+敲敲打打	qiao qiao da da	8
+叨叨咕咕	dao dao gu gu	8
+叮叮铛铛	ding ding cheng cheng	8
+狗狗便便	gou gou bian bian	8
+滑滑腻腻	hua hua ni ni	8
+恍恍忽忽	huang huang hu hu	8
+昏昏迷迷	hun hun mi mi	8
+手手脚脚	shou shou jiao jiao	8
+丝丝点点	si si dian dian	8
+天天夜夜	tian tian ye ye	8
+无无聊聊	wu wu liao liao	8
+孤孤零零	gu gu ling ling	8
+宽宽敞敞	kuan kuan chang chang	8
+懒懒洋洋	lan lan yang yang	8
+散散漫漫	san san man man	8
+推推嚷嚷	tui tui rang rang	8
+真真老老	zhen zhen lao lao	8
+生生世世	sheng sheng shi shi	8
+歪歪斜斜	wai wai xie xie	8
+肥肥厚厚	fei fei hou hou	8
+蓝蓝绿绿	lan lan lv lv	8
+轻轻薄薄	qing qing bo bao	8
+台台凳凳	tai tai deng deng	8
+推推挤挤	tui tui ji ji	8
+圆圆鼓鼓	yuan yuan gu gu	8
+干干瘦瘦	gan gan shou shou	8
+啰啰唆唆	luo luo suo suo	8
+绿绿葱葱	lv lv cong cong	8
+腼腼腆腆	mian mian tian tian	8
+啼啼哭哭	ti ti ku ku	8
+懒懒散散	lan lan san san	8
+影影绰绰	ying ying chuo chuo	8
+呆呆笨笨	dai dai ben ben	8
+嗯嗯谢谢	ng ng xie xie	8
+妞妞妈妈	niu niu ma ma	8
+猩猩狒狒	xing xing fei fei	8
+逼逼赖赖	bi bi lai lai	8
+融融泄泄	rong rong yi yi	8
+柔柔滑滑	rou rou hua hua	8
+停停歇歇	ting ting xie xie	8
+推推拉拉	tui tui la la	8
+圆圆润润	yuan yuan run run	8
+正正式式	zheng zheng shi shi	8
+零零星星	ling ling xing xing	8
+星星点点	xing xing dian dian	8
+走走看看	zou zou kan kan	8
+乐乐呵呵	le le he he	8
+点点星星	dian dian xing xing	8
+肥肥瘦瘦	fei fei shou shou	8
+满满堂堂	man man tang tang	8
+吐吐吞吞	tu tu tun tun	8
+涂涂画画	tu tu hua hua	8
+饱饱滞滞	bao bao zhi zhi	8
+东东西西	dong dong xi xi	8
+公公正正	gong gong zheng zheng	8
+红红紫紫	hong hong zi zi	8
+噼噼叭叭	pi pi ba ba	8
+叔叔抱抱	shu shu bao bao	8
+汪汪喵喵	wang wang miao miao	8
+摇摇荡荡	yao yao dang dang	8
+恭恭敬敬	gong gong jing jing	8
+胡胡卢卢	hu hu lu lu	8
+平平和和	ping ping he he	8
+亲亲尊尊	qin qin zun zun	8
+行行企企	xing xing qi qi	8
+修修停停	xiu xiu ting ting	8
+汤汤水水	tang tang shui shui	8
+板板整整	ban ban zheng zheng	8
+好好谈谈	hao hao tan tan	8
+搂搂抱抱	lou lou bao bao	8
+嗯嗯哈哈	ng ng ha ha	8
+吱吱咯咯	zhi zhi ge ge	8
+吱吱歪歪	zhi zhi wai wai	8
+乒乒乓乓	ping ping pang pang	8
+安安定定	an an ding ding	8
+安安乐乐	an an le le	8
+淡淡定定	dan dan ding ding	8
+抖抖颤颤	dou dou chan chan	8
+飞飞停停	fei fei ting ting	8
+分分明明	fen fen ming ming	8
+娇娇气气	jiao jiao qi qi	8
+神神气气	shen shen qi qi	8
+桃桃林林	tao tao lin lin	8
+唯唯否否	wei wei fou fou	8
+严严密密	yan yan mi mi	8
+长长方方	chang chang fang fang	8
+痴痴迷迷	chi chi mi mi	8
+敷敷衍衍	fu fu yan yan	8
+好好练练	hao hao lian lian	8
+灰灰暗暗	hui hui an an	8
+精精致致	jing jing zhi zhi	8
+热热火火	re re huo huo	8
+深深切切	shen shen qie qie	8
+世世生生	shi shi sheng sheng	8
+阴阴阳阳	yin yin yang yang	8
+悠悠淡淡	you you dan dan	8
+修修改改	xiu xiu gai gai	8
+清清雅雅	qing qing ya ya	8
+文文气气	wen wen qi qi	8
+阴阴冷冷	yin yin leng leng	8
+平平常常	ping ping chang chang	8
+跌跌冲冲	die die chong chong	8
+方方圆圆	fang fang yuan yuan	8
+沟沟岔岔	gou gou cha cha	8
+厚厚重重	hou hou zhong zhong	8
+缥缥缈缈	piao piao miao miao	8
+嗡嗡嘤嘤	weng weng ying ying	8
+稀稀朗朗	xi xi lang lang	8
+喧喧闹闹	xuan xuan nao nao	8
+安安分分	an an fen fen	8
+明明朗朗	ming ming lang lang	8
+伤伤心心	shang shang xin xin	8
+疏疏密密	shu shu mi mi	8
+潇潇洒洒	xiao xiao sa sa	8
+熨熨帖帖	yu yu tie tie	8
+清清脆脆	qing qing cui cui	8
+角角落落	jiao jiao luo luo	8
+甜甜蜜蜜	tian tian mi mi	8
+暗暗淡淡	an an dan dan	8
+飞飞扬扬	fei fei yang yang	8
+怪怪奇奇	guai guai qi qi	8
+麻麻点点	ma ma dian dian	8
+清清瘦瘦	qing qing shou shou	8
+呜呜渣渣	wu wu zha zha	8
+平平凡凡	ping ping fan fan	8
+嘟嘟囔囔	du du nang nang	8
+端端正正	duan duan zheng zheng	8
+黏黏糊糊	nian nian hu hu	8
+融融冶冶	rong rong ye ye	7
+坦坦白白	tan tan bai bai	7
+阴阴凉凉	yin yin liang liang	7
+在在处处	zai zai chu chu	7
+追追赶赶	zhui zhui gan gan	7
+纷纷扬扬	fen fen yang yang	7
+哔哔剥剥	bi bi bao bao	7
+肠肠肚肚	chang chang du du	7
+长长远远	chang chang yuan yuan	7
+弹弹唱唱	dan tan chang chang	7
+温温顺顺	wen wen shun shun	7
+吸吸溜溜	xi xi liu liu	7
+殷殷勤勤	yin yin qin qin	7
+周周到到	zhou zhou dao dao	7
+浮浮沉沉	fu fu chen chen	7
+抠抠搜搜	kou kou sou sou	7
+巴巴结结	ba ba jie jie	7
+白白红红	bai bai hong hong	7
+层层密密	ceng ceng mi mi	7
+花花朵朵	hua hua duo duo	7
+挤挤插插	ji ji cha cha	7
+凌凌乱乱	ling ling luan luan	7
+漫漫长长	man man chang chang	7
+跄跄踉踉	qiang qiang liang liang	7
+蝎蝎螫螫	xie xie zhe zhe	7
+白白嫩嫩	bai bai nen nen	7
+拼拼凑凑	pin pin cou cou	7
+皱皱巴巴	zhou zhou ba ba	7
+字字句句	zi zi ju ju	7
+白白黑黑	bai bai hei hei	7
+唧唧啾啾	ji ji jiu jiu	7
+明明澈澈	ming ming che che	7
+顺顺畅畅	shun shun chang chang	7
+滔滔滚滚	tao tao gun gun	7
+朝朝代代	zhao zhao dai dai	7
+咝咝啦啦	si si la la	7
+高高低低	gao gao di di	7
+含含糊糊	han han hu hu	7
+生生死死	sheng sheng si si	7
+藏藏躲躲	cang cang duo duo	7
+长长弯弯	chang chang wan wan	7
+粗粗笨笨	cu cu ben ben	7
+咣咣当当	guang guang dang dang	7
+黄黄旧旧	huang huang jiu jiu	7
+明明了了	ming ming liao liao	7
+辗辗转转	nian zhan zhuan zhuan	7
+哦哦啊啊	o o a a	7
+滔滔汩汩	tao tao gu gu	7
+正正派派	zheng zheng pai pai	7
+粘粘糊糊	nian nian hu hu	7
+鼓鼓囊囊	gu gu nang nang	7
+拉拉扯扯	la la che che	7
+瘦瘦小小	shou shou xiao xiao	7
+挨挨蹭蹭	ai ai ceng ceng	7
+村村户户	cun cun hu hu	7
+单单打打	dan dan da da	7
+叠叠层层	die die ceng ceng	7
+赫赫扬扬	he he yang yang	7
+宽宽厚厚	kuan kuan hou hou	7
+毛毛茸茸	mao mao rong rong	7
+嗯嗯呀呀	ng ng ya ya	7
+凸凸凹凹	tu tu ao ao	7
+姐姐妹妹	jie jie mei mei	7
+扣扣搜搜	kou kou sou sou	7
+哀哀怨怨	ai ai yuan yuan	7
+安安宁宁	an an ning ning	7
+抽抽巴巴	chou chou ba ba	7
+低低浅浅	di di qian qian	7
+抖抖瑟瑟	dou dou se se	7
+披披挂挂	pi pi gua gua	7
+收收埋埋	shou shou mai mai	7
+水水灵灵	shui shui ling ling	7
+笑笑妈妈	xiao xiao ma ma	7
+莺莺燕燕	ying ying yan yan	7
+粘粘贴贴	zhan zhan tie tie	7
+吱吱悠悠	zhi zhi you you	7
+壮壮实实	zhuang zhuang shi shi	7
+躲躲藏藏	duo duo cang cang	7
+和和美美	he he mei mei	7
+吵吵打打	chao chao da da	7
+鬼鬼怪怪	gui gui guai guai	7
+好好生生	hao hao sheng sheng	7
+花花柳柳	hua hua liu liu	7
+忙忙乎乎	mang mang hu hu	7
+偏偏倒倒	pian pian dao dao	7
+清清泠泠	qing qing ling ling	7
+说说玩玩	shuo shuo wan wan	7
+丝丝密密	si si mi mi	7
+悠悠长长	you you chang chang	7
+周周正正	zhou zhou zheng zheng	7
+躲躲闪闪	duo duo shan shan	7
+曲曲折折	qu qu zhe zhe	7
+淅淅沥沥	xi xi li li	7
+嘀嘀咕咕	di di gu gu	7
+岁岁年年	sui sui nian nian	7
+翠翠婆婆	cui cui po po	7
+咕咕嘎嘎	gu gu ga ga	7
+喃喃呐呐	nan nan na na	7
+浓浓郁郁	nong nong yu yu	7
+碰碰磕磕	peng peng ke ke	7
+切切察察	qie qie cha cha	7
+燕燕莺莺	yan yan ying ying	7
+臻臻至至	zhen zhen zhi zhi	7
+分分秒秒	fen fen miao miao	7
+呜呜喳喳	wu wu zha zha	7
+笨笨呆呆	ben ben dai dai	7
+成成败败	cheng cheng bai bai	7
+大大落落	da da luo luo	7
+滴滴拉拉	di di la la	7
+肥肥美美	fei fei mei mei	7
+根根叶叶	gen gen ye ye	7
+汩汩滔滔	gu gu tao tao	7
+姐姐拜拜	jie jie bai bai	7
+宽宽绰绰	kuan kuan chuo chuo	7
+埋埋汰汰	mai mai tai tai	7
+扰扰喧喧	rao rao xuan xuan	7
+郁郁沉沉	yu yu chen chen	7
+孜孜汲汲	zi zi ji ji	7
+恩恩爱爱	en en ai ai	7
+加加减减	jia jia jian jian	7
+山山水水	shan shan shui shui	7
+欢欢喜喜	huan huan xi xi	7
+斯斯文文	si si wen wen	7
+别别扭扭	bie bie niu niu	7
+乖乖宝宝	guai guai bao bao	7
+坑坑坎坎	keng keng kan kan	7
+浪浪漫漫	lang lang man man	7
+噜噜啦啦	lu lu la la	7
+柔柔和和	rou rou he he	7
+柔柔细细	rou rou xi xi	7
+收收放放	shou shou fang fang	7
+琐琐屑屑	suo suo xie xie	7
+娃娃家家	wa wa jia jia	7
+巍巍荡荡	wei wei dang dang	7
+稳稳重重	wen wen zhong zhong	7
+阴阴森森	yin yin sen sen	7
+忧忧愁愁	you you chou chou	7
+圆圆滑滑	yuan yuan hua hua	7
+吭吭吃吃	keng keng chi chi	7
+混混沌沌	hun hun dun dun	7
+蔫蔫乎乎	nian nian hu hu	7
+跑跑跳跳	pao pao tiao tiao	7
+深深浅浅	shen shen qian qian	7
+顺顺当当	shun shun dang dang	7
+碎碎念念	sui sui nian nian	7
+委委屈屈	wei wei qu qu	7
+容容易易	rong rong yi yi	7
+妥妥当当	tuo tuo dang dang	7
+贝贝依依	bei bei yi yi	7
+草草率率	cao cao shuai shuai	7
+沉沉稳稳	chen chen wen wen	7
+冲冲杀杀	chong chong sha sha	7
+丛丛簇簇	cong cong cu cu	7
+纷纷洋洋	fen fen yang yang	7
+旮旮角角	ga ga jiao jiao	7
+浑浑浊浊	hun hun zhuo zhuo	7
+踽踽凉凉	ju ju liang liang	7
+蹒蹒跚跚	pan pan shan shan	7
+星星散散	xing xing san san	7
+隐隐藏藏	yin yin cang cang	7
+针针线线	zhen zhen xian xian	7
+可可爱爱	ke ke ai ai	7
+孤孤单单	gu gu dan dan	6
+腻腻歪歪	ni ni wai wai	6
+冒冒失失	mao mao shi shi	6
+毛毛躁躁	mao mao zao zao	6
+桩桩件件	zhuang zhuang jian jian	6
+长长卷卷	chang chang juan juan	6
+沸沸汤汤	fei fei shang shang	6
+嘎嘎嘿嘿	ga ga hei hei	6
+花花点点	hua hua dian dian	6
+灰灰白白	hui hui bai bai	6
+昏昏糊糊	hun hun hu hu	6
+继继续续	ji ji xu xu	6
+料料峭峭	liao liao qiao qiao	6
+落落穆穆	luo luo mu mu	6
+摸摸搜搜	mo mo sou sou	6
+凄凄冷冷	qi qi leng leng	6
+弯弯长长	wan wan chang chang	6
+谢谢友友	xie xie you you	6
+星星凉凉	xing xing liang liang	6
+诚诚恳恳	cheng cheng ken ken	6
+重重叠叠	chong chong die die	6
+点点行行	dian dian xing xing	6
+叔叔伯伯	shu shu bo bo	6
+体体面面	ti ti mian mian	6
+浑浑沌沌	hun hun dun dun	6
+委委曲曲	wei wei qu qu	6
+浩浩汤汤	hao hao shang shang	6
+亲亲抱抱	qin qin bao bao	6
+永永远远	yong yong yuan yuan	6
+斑斑斓斓	ban ban lan lan	6
+嘟嘟哒哒	du du da da	6
+含含蓄蓄	han han xu xu	6
+红红润润	hong hong run run	6
+浑浑沉沉	hun hun chen chen	6
+寂寂寞寞	ji ji mo mo	6
+利利是是	li li shi shi	6
+麻麻烦烦	ma ma fan fan	6
+密密扎扎	mi mi zha zha	6
+傻傻逼逼	sha sha bi bi	6
+甜甜圈圈	tian tian quan quan	6
+跳跳舞舞	tiao tiao wu wu	6
+稀稀烂烂	xi xi lan lan	6
+掖掖藏藏	ye ye cang cang	6
+业业兢兢	ye ye jing jing	6
+咿咿哦哦	yi yi o o	6
+郁郁森森	yu yu sen sen	6
+必必剥剥	bi bi bao bao	6
+时时处处	shi shi chu chu	6
+正正好好	zheng zheng hao hao	6
+叮叮咚咚	ding ding dong dong	6
+扯扯拽拽	che che zhuai zhuai	6
+低低高高	di di gao gao	6
+丰丰盛盛	feng feng sheng sheng	6
+滚滚滔滔	gun gun tao tao	6
+赫赫炎炎	he he yan yan	6
+娇娇羞羞	jiao jiao xiu xiu	6
+立立整整	li li zheng zheng	6
+片片断断	pian pian duan duan	6
+飘飘曳曳	piao piao ye ye	6
+飘飘逸逸	piao piao yi yi	6
+凄凄惨惨	qi qi can can	6
+凄凄楚楚	qi qi chu chu	6
+生生性性	sheng sheng xing xing	6
+疏疏淡淡	shu shu dan dan	6
+跳跳跃跃	tiao tiao yue yue	6
+龌龌龊龊	wo wo chuo chuo	6
+心心定定	xin xin ding ding	6
+阴阴湿湿	yin yin shi shi	6
+原原委委	yuan yuan wei wei	6
+妈妈爸爸	ma ma ba ba	6
+平平静静	ping ping jing jing	6
+亲亲宝宝	qin qin bao bao	6
+急急慌慌	ji ji huang huang	6
+乱乱轰轰	luan luan hong hong	6
+事事处处	shi shi chu chu	6
+拉拉杂杂	la la za za	6
+酥酥脆脆	su su cui cui	6
+丁丁冬冬	ding ding dong dong	6
+勾勾搭搭	gou gou da da	6
+详详细细	xiang xiang xi xi	6
+打打跑跑	da da pao pao	6
+淡淡浓浓	dan dan nong nong	6
+翻翻覆覆	fan fan fu fu	6
+匪匪翼翼	fei fei yi yi	6
+好好念念	hao hao nian nian	6
+厚厚道道	hou hou dao dao	6
+花花絮絮	hua hua xu xu	6
+叽叽咯咯	ji ji ge ge	6
+跻跻跄跄	ji ji qiang qiang	6
+咔咔嚓嚓	ka ka ca ca	6
+可可以以	ke ke yi yi	6
+伶伶仃仃	ling ling ding ding	6
+袅袅绕绕	niao niao rao rao	6
+窃窃私私	qie qie si si	6
+融融和和	rong rong he he	6
+声声口口	sheng sheng kou kou	6
+水水土土	shui shui tu tu	6
+坦坦诚诚	tan tan cheng cheng	6
+跳跳扎扎	tiao tiao zha zha	6
+捅捅咕咕	tong tong gu gu	6
+栖栖皇皇	xi xi huang huang	6
+嘻嘻乐乐	xi xi le le	6
+絮絮聒聒	xu xu gua gua	6
+郁郁纷纷	yu yu fen fen	6
+祖祖孙孙	zu zu sun sun	6
+缠缠绵绵	chan chan mian mian	6
+稀稀落落	xi xi luo luo	6
+香香甜甜	xiang xiang tian tian	6
+朝朝暮暮	zhao zhao mu mu	6
+清清凉凉	qing qing liang liang	6
+摇摇摆摆	yao yao bai bai	6
+迷迷瞪瞪	mi mi deng deng	6
+安安全全	an an quan quan	6
+慢慢吞吞	man man tun tun	6
+平平稳稳	ping ping wen wen	6
+轻轻巧巧	qing qing qiao qiao	6
+哔哔啪啪	bi bi pa pa	6
+炳炳烺烺	bing bing lang lang	6
+怅怅惘惘	chang chang wang wang	6
+带带拉拉	dai dai la la	6
+滴滴溜溜	di di liu liu	6
+调调试试	diao diao shi shi	6
+嘟嘟滴滴	du du di di	6
+方方框框	fang fang kuang kuang	6
+纷纷籍籍	fen fen ji ji	6
+富富态态	fu fu tai tai	6
+古古惑惑	gu gu huo huo	6
+好好睇睇	hao hao di di	6
+灰灰蒙蒙	hui hui meng meng	6
+晶晶莹莹	jing jing ying ying	6
+恳恳勤勤	ken ken qin qin	6
+妹妹问问	mei mei wen wen	6
+迷迷惑惑	mi mi huo huo	6
+摸摸揉揉	mo mo rou rou	6
+胖胖嘟嘟	pang pang du du	6
+朋朋友友	peng peng you you	6
+飘飘零零	piao piao ling ling	6
+平平滑滑	ping ping hua hua	6
+怯怯羞羞	qie qie xiu xiu	6
+亲亲吻吻	qin qin wen wen	6
+神神化化	shen shen hua hua	6
+咸咸淡淡	xian xian dan dan	6
+纤纤细细	xian xian xi xi	6
+小小星星	xiao xiao xing xing	6
+逍逍遥遥	xiao xiao yao yao	6
+悠悠哈哈	you you ha ha	6
+遮遮盖盖	zhe zhe gai gai	6
+噼噼啪啪	pi pi pa pa	6
+干干脆脆	gan gan cui cui	6
+抠抠索索	kou kou suo suo	6
+清清亮亮	qing qing liang liang	6
+稀稀疏疏	xi xi shu shu	6
+栖栖惶惶	xi xi huang huang	6
+幽幽淡淡	you you dan dan	6
+涂涂抹抹	tu tu mo mo	6
+坎坎坷坷	kan kan ke ke	5
+劈劈啪啪	pi pi pa pa	5
+亲亲热热	qin qin re re	5
+推推搡搡	tui tui sang sang	5
+细细碎碎	xi xi sui sui	5
+旭旭宝宝	xu xu bao bao	5
+扣扣索索	kou kou suo suo	5
+打打停停	da da ting ting	5
+好好补补	hao hao bu bu	5
+老老少少	lao lao shao shao	5
+年年岁岁	nian nian sui sui	5
+齐齐整整	qi qi zheng zheng	5
+删删改改	shan shan gai gai	5
+瘦瘦高高	shou shou gao gao	5
+窝窝囊囊	wo wo nang nang	5
+悉悉索索	xi xi suo suo	5
+宝宝蹦蹦	bao bao beng beng	5
+波波碌碌	bo bo lu lu	5
+仓仓皇皇	cang cang huang huang	5
+参参差差	cen cen ci ci	5
+淡淡清清	dan dan qing qing	5
+饿饿饭饭	e e fan fan	5
+烦烦躁躁	fan fan zao zao	5
+忽忽忙忙	hu hu mang mang	5
+济济跄跄	ji ji qiang qiang	5
+借借还还	jie jie hai hai	5
+可可乐乐	ke ke le le	5
+哐哐啷啷	kuang kuang lang lang	5
+迷迷荡荡	mi mi dang dang	5
+明明赫赫	ming ming he he	5
+飘飘沥沥	piao piao li li	5
+敲敲点点	qiao qiao dian dian	5
+丝丝线线	si si xian xian	5
+糖糖果果	tang tang guo guo	5
+推推揉揉	tui tui rou rou	5
+谢谢哦哦	xie xie o o	5
+严严格格	yan yan ge ge	5
+业业矜矜	ye ye jin jin	5
+颙颙卬卬	yong yong ang ang	5
+鱼鱼雅雅	yu yu ya ya	5
+招招摇摇	zhao zhao yao yao	5
+铮铮佼佼	zheng zheng jiao jiao	5
+装装卸卸	zhuang zhuang xie xie	5
+孳孳汲汲	zi zi ji ji	5
+长长短短	chang chang duan duan	5
+磨磨叽叽	mo mo ji ji	5
+轻轻柔柔	qing qing rou rou	5
+文文静静	wen wen jing jing	5
+斑斑点点	ban ban dian dian	5
+比比划划	bi bi hua hua	5
+呆呆傻傻	dai dai sha sha	5
+沟沟坎坎	gou gou kan kan	5
+抠抠缩缩	kou kou suo suo	5
+疙疙瘩瘩	ge ge da da	5
+期期艾艾	qi qi ai ai	5
+团团圆圆	tuan tuan yuan yuan	5
+浩浩渊渊	hao hao yuan yuan	5
+几几乎乎	ji ji hu hu	5
+江江水水	jiang jiang shui shui	5
+警警惕惕	jing jing ti ti	5
+淅淅索索	xi xi suo suo	5
+凶凶恶恶	xiong xiong e e	5
+恹恹缩缩	yan yan suo suo	5
+郁郁彬彬	yu yu bin bin	5
+沉沉浮浮	chen chen fu fu	5
+高高瘦瘦	gao gao shou shou	5
+和和睦睦	he he mu mu	5
+利利索索	li li suo suo	5
+磨磨唧唧	mo mo ji ji	5
+比比画画	bi bi hua hua	5
+飘飘荡荡	piao piao dang dang	5
+沟沟汊汊	gou gou cha cha	5
+幽幽长长	you you chang chang	5
+忽忽悠悠	hu hu you you	5
+假假真真	jia jia zhen zhen	5
+君君臣臣	jun jun chen chen	5
+清清冷冷	qing qing leng leng	5
+洗洗刷刷	xi xi shua shua	5
+清清淡淡	qing qing dan dan	5
+停停走走	ting ting zou zou	5
+涂涂改改	tu tu gai gai	5
+自自然然	zi zi ran ran	5
+炳炳麟麟	bing bing lin lin	5
+尘尘刹刹	chen chen sha sha	5
+虫虫蚁蚁	chong chong yi yi	5
+嘎嘎刚刚	ga ga gang gang	5
+孤孤独独	gu gu du du	5
+花花香香	hua hua xiang xiang	5
+见见闻闻	jian jian wen wen	5
+侃侃谔谔	kan kan e e	5
+扛扛抬抬	kang kang tai tai	5
+懒懒羊羊	lan lan yang yang	5
+历历明明	li li ming ming	5
+莽莽漠漠	mang mang mo mo	5
+毛毛长长	mao mao chang chang	5
+咪咪乖乖	mi mi guai guai	5
+漂漂荡荡	piao piao dang dang	5
+切切偲偲	qie qie cai cai	5
+切切割割	qie qie ge ge	5
+曲曲直直	qu qu zhi zhi	5
+色色形形	se se xing xing	5
+山山寨寨	shan shan zhai zhai	5
+生生发发	sheng sheng fa fa	5
+陶陶兀兀	tao tao wu wu	5
+腾腾兀兀	teng teng wu wu	5
+叶叶萧萧	ye ye xiao xiao	5
+郁郁累累	yu yu lei lei	5
+詹詹炎炎	zhan zhan yan yan	5
+总总林林	zong zong lin lin	5
+删删减减	shan shan jian jian	5
+神神鬼鬼	shen shen gui gui	5
+正正常常	zheng zheng chang chang	5
+好好陪陪	hao hao pei pei	5
+汲汲营营	ji ji ying ying	5
+松松软软	song song ruan ruan	5
+松松散散	song song san san	5
+坛坛罐罐	tan tan guan guan	5
+万万千千	wan wan qian qian	5
+呜呜咽咽	wu wu ye ye	5
+吹吹打打	chui chui da da	5
+干干巴巴	gan gan ba ba	5
+好好管管	hao hao guan guan	5
+闪闪烁烁	shan shan shuo shuo	5
+头头脑脑	tou tou nao nao	5
+矮矮胖胖	ai ai pang pang	5
+斑斑驳驳	ban ban bo bo	5
+晃晃荡荡	huang huang dang dang	5
+细细长长	xi xi chang chang	5
+增增减减	zeng zeng jian jian	5
+零零乱乱	ling ling luan luan	5
+牛牛马马	niu niu ma ma	5
+溶溶曳曳	rong rong ye ye	5
+意意思思	yi yi si si	5
+紧紧巴巴	jin jin ba ba	5
+平平庸庸	ping ping yong yong	5
+平平整整	ping ping zheng zheng	5
+羞羞答答	xiu xiu da da	5
+左左右右	zuo zuo you you	5
+抽抽噎噎	chou chou ye ye	5
+纯纯粹粹	chun chun cui cui	5
+安安生生	an an sheng sheng	4
+哥哥妹妹	ge ge mei mei	4
+挤挤挨挨	ji ji ai ai	4
+叽叽咕咕	ji ji gu gu	4
+飘飘洒洒	piao piao sa sa	4
+亲亲我我	qin qin wo wo	4
+妥妥帖帖	tuo tuo tie tie	4
+温温和和	wen wen he he	4
+正正当当	zheng zheng dang dang	4
+颤颤悠悠	chan chan you you	4
+肥肥胖胖	fei fei pang pang	4
+邋邋遢遢	la la ta ta	4
+摸摸索索	mo mo suo suo	4
+玩玩乐乐	wan wan le le	4
+唧唧咕咕	ji ji gu gu	4
+笨笨跳跳	ben ben tiao tiao	4
+刺刺挠挠	ci ci nao nao	4
+眈眈逐逐	dan dan zhu zhu	4
+峨峨汤汤	e e shang shang	4
+峨峨洋洋	e e yang yang	4
+古古怪怪	gu gu guai guai	4
+赫赫巍巍	he he wei wei	4
+嘿嘿咻咻	hei hei xiu xiu	4
+浑浑泡泡	hun hun pao pao	4
+叽叽嚓嚓	ji ji ca ca	4
+哜哜嘈嘈	ji ji cao cao	4
+汲汲孜孜	ji ji zi zi	4
+看看哦哦	kan kan o o	4
+哭哭笑笑	ku ku xiao xiao	4
+困困顿顿	kun kun dun dun	4
+冷冷淡淡	leng leng dan dan	4
+冷冷寂寂	leng leng ji ji	4
+慢慢散散	man man san san	4
+飘飘忽忽	piao piao hu hu	4
+悄悄冥冥	qiao qiao ming ming	4
+然然可可	ran ran ke ke	4
+扰扰纷纷	rao rao fen fen	4
+失失得得	shi shi de de	4
+睡睡觉觉	shui shui jiao jiao	4
+琐琐碎碎	suo suo sui sui	4
+恬恬静静	tian tian jing jing	4
+巍巍赫赫	wei wei he he	4
+稳稳妥妥	wen wen tuo tuo	4
+喔喔哦哦	wo wo o o	4
+营营逐逐	ying ying zhu zhu	4
+悠悠闲闲	you you xian xian	4
+早早晚晚	zao zao wan wan	4
+张张罗罗	zhang zhang luo luo	4
+抖抖索索	dou dou suo suo	4
+哥哥嫂嫂	ge ge sao sao	4
+沟沟壑壑	gou gou he he	4
+毛毛糙糙	mao mao cao cao	4
+明明暗暗	ming ming an an	4
+明明灭灭	ming ming mie mie	4
+年年月月	nian nian yue yue	4
+勤勤勉勉	qin qin mian mian	4
+太太平平	tai tai ping ping	4
+吱吱嘎嘎	zhi zhi ga ga	4
+枝枝叶叶	zhi zhi ye ye	4
+矮矮实实	ai ai shi shi	4
+倒倒颠颠	dao dao dian dian	4
+蹇蹇谔谔	jian jian e e	4
+哩哩啰啰	li li luo luo	4
+猫猫摸摸	mao mao mo mo	4
+呕呕哑哑	ou ou ya ya	4
+平平定定	ping ping ding ding	4
+琪琪恰恰	qi qi qia qia	4
+呻呻吟吟	shen shen yin yin	4
+甩甩宝宝	shuai shuai bao bao	4
+水水灌灌	shui shui guan guan	4
+捂捂盖盖	wu wu gai gai	4
+兀兀腾腾	wu wu teng teng	4
+小小蛋蛋	xiao xiao dan dan	4
+扬扬赫赫	yang yang he he	4
+朱朱白白	zhu zhu bai bai	4
+从从容容	cong cong rong rong	4
+轰轰隆隆	hong hong long long	4
+矜矜兢兢	jin jin jing jing	4
+密密匝匝	mi mi za za	4
+舞舞扎扎	wu wu zha zha	4
+仄仄平平	ze ze ping ping	4
+呼呼噜噜	hu hu lu lu	4
+冥冥灭灭	ming ming mie mie	4
+咿咿唔唔	yi yi wu wu	4
+抽抽搭搭	chou chou da da	4
+好好歇歇	hao hao xie xie	4
+慌慌忙忙	huang huang mang mang	4
+麻麻辣辣	ma ma la la	4
+圈圈叉叉	quan quan cha cha	4
+双双对对	shuang shuang dui dui	4
+细细想想	xi xi xiang xiang	4
+幸幸福福	xing xing fu fu	4
+孜孜矻矻	zi zi ku ku	4
+出出进进	chu chu jin jin	4
+宽宽松松	kuan kuan song song	4
+莽莽撞撞	mang mang zhuang zhuang	4
+飘飘悠悠	piao piao you you	4
+甜甜咸咸	tian tian xian xian	4
+圆圆胖胖	yuan yuan pang pang	4
+孳孳矻矻	zi zi ku ku	4
+凑凑合合	cou cou he he	4
+玩玩试试	wan wan shi shi	4
+温温热热	wen wen re re	4
+洗洗涮涮	xi xi shuan shuan	4
+圆圆满满	yuan yuan man man	4
+枝枝蔓蔓	zhi zhi wan man	4
+父父子子	fu fu zi zi	4
+糊糊涂涂	hu hu tu tu	4
+欢欢乐乐	huan huan le le	4
+飘飘摇摇	piao piao yao yao	4
+平平仄仄	ping ping ze ze	4
+悄悄摸摸	qiao qiao mo mo	4
+事事物物	shi shi wu wu	4
+远远近近	yuan yuan jin jin	4
+挨挨挤挤	ai ai ji ji	3
+痴痴傻傻	chi chi sha sha	3
+好好劝劝	hao hao quan quan	3
+坑坑巴巴	keng keng ba ba	3
+零零落落	ling ling luo luo	3
+满满登登	man man deng deng	3
+莽莽苍苍	mang mang cang cang	3
+迷迷蒙蒙	mi mi meng meng	3
+袅袅婷婷	niao niao ting ting	3
+盆盆罐罐	pen pen guan guan	3
+清清静静	qing qing jing jing	3
+傻傻呆呆	sha sha dai dai	3
+弯弯扭扭	wan wan niu niu	3
+悠悠荡荡	you you dang dang	3
+郁郁青青	yu yu qing qing	3
+战战栗栗	zhan zhan li li	3
+汲汲皇皇	ji ji huang huang	3
+安安逸逸	an an yi yi	3
+白白瘦瘦	bai bai shou shou	3
+聚聚散散	ju ju san san	3
+快快活活	kuai kuai huo huo	3
+淋淋漓漓	lin lin li li	3
+慢慢腾腾	man man teng teng	3
+忙忙叨叨	mang mang dao dao	3
+密密层层	mi mi ceng ceng	3
+密密实实	mi mi shi shi	3
+渺渺茫茫	miao miao mang mang	3
+闹闹哄哄	nao nao hong hong	3
+袅袅亭亭	niao niao ting ting	3
+稳稳定定	wen wen ding ding	3
+香香辣辣	xiang xiang la la	3
+游游荡荡	you you dang dang	3
+油油腻腻	you you ni ni	3
+悠悠扬扬	you you yang yang	3
+雨雨晴晴	yu yu qing qing	3
+晕晕沉沉	yun yun chen chen	3
+指指戳戳	zhi zhi chuo chuo	3
+抱抱亲亲	bao bao qin qin	3
+悲悲戚戚	bei bei qi qi	3
+光光滑滑	guang guang hua hua	3
+昏昏暗暗	hun hun an an	3
+紧紧张张	jin jin zhang zhang	3
+精精神神	jing jing shen shen	3
+开开停停	kai kai ting ting	3
+哐哐当当	kuang kuang dang dang	3
+慢慢想想	man man xiang xiang	3
+迷迷茫茫	mi mi mang mang	3
+绵绵密密	mian mian mi mi	3
+黏黏腻腻	nian nian ni ni	3
+蓬蓬勃勃	peng peng bo bo	3
+睡睡醒醒	shui shui xing xing	3
+条条块块	tiao tiao kuai kuai	3
+阴阴沉沉	yin yin chen chen	3
+悲悲切切	bei bei qie qie	3
+病病歪歪	bing bing wai wai	3
+点点划划	dian dian hua hua	3
+干干爽爽	gan gan shuang shuang	3
+好好挑挑	hao hao tiao tiao	3
+哗哗啦啦	hua hua la la	3
+急急匆匆	ji ji cong cong	3
+叽叽呱呱	ji ji gua gua	3
+进进退退	jin jin tui tui	3
+赖赖唧唧	lai lai ji ji	3
+哩哩啦啦	li li la la	3
+蓬蓬松松	peng peng song song	3
+平平坦坦	ping ping tan tan	3
+起起跌跌	qi qi die die	3
+三三五五	san san wu wu	3
+甜甜美美	tian tian mei mei	3
+歪歪倒倒	wai wai dao dao	3
+委委佗佗	wei wei tuo tuo	3
+稀稀松松	xi xi song song	3
+修修剪剪	xiu xiu jian jian	3
+隐隐绰绰	yin yin chuo chuo	3
+营营役役	ying ying yi yi	3
+唧唧呱呱	ji ji gua gua	3
+沥沥拉拉	li li la la	3
+凹凹凸凸	ao ao tu tu	3
+葱葱茏茏	cong cong long long	3
+葱葱郁郁	cong cong yu yu	3
+粗粗细细	cu cu xi xi	3
+村村寨寨	cun cun zhai zhai	3
+跌跌碰碰	die die peng peng	3
+笃笃定定	du du ding ding	3
+分分离离	fen fen li li	3
+疯疯闹闹	feng feng nao nao	3
+干干涩涩	gan gan se se	3
+好好修修	hao hao xiu xiu	3
+好好选选	hao hao xuan xuan	3
+活活泼泼	huo huo po po	3
+亮亮堂堂	liang liang tang tang	3
+潦潦草草	liao liao cao cao	3
+麻麻赖赖	ma ma lai lai	3
+绵绵长长	mian mian chang chang	3
+暮暮朝朝	mu mu zhao zhao	3
+袅袅娜娜	niao niao nuo nuo	3
+飘飘扬扬	piao piao yang yang	3
+娉娉婷婷	ping ping ting ting	3
+怯怯懦懦	qie qie nuo nuo	3
+升升降降	sheng sheng jiang jiang	3
+酸酸胀胀	suan suan zhang zhang	3
+真真确确	zhen zhen que que	3
+好好秀秀	hao hao xiu xiu	3
+飘飘漾漾	piao piao yang yang	3
+苍苍茫茫	cang cang mang mang	3
+藏藏掖掖	cang cang ye ye	3
+嘈嘈切切	cao cao qie qie	3
+痴痴呆呆	chi chi dai dai	3
+叨叨絮絮	dao dao xu xu	3
+跌跌绊绊	die die ban ban	3
+嘟嘟哝哝	du du nong nong	3
+对对错错	dui dui cuo cuo	3
+纷纷攘攘	fen fen rang rang	3
+咯咯吱吱	ge ge zhi zhi	3
+咕咕哝哝	gu gu nong nong	3
+好好养养	hao hao yang yang	3
+黑黑白白	hei hei bai bai	3
+厚厚软软	hou hou ruan ruan	3
+离离合合	li li he he	3
+凉凉爽爽	liang liang shuang shuang	3
+噜噜苏苏	lu lu su su	3
+拍拍打打	pai pai da da	3
+娉娉袅袅	ping ping niao niao	3
+平平展展	ping ping zhan zhan	3
+凄凄惶惶	qi qi huang huang	3
+凄凄切切	qi qi qie qie	3
+亲亲摸摸	qin qin mo mo	3
+清清明明	qing qing ming ming	3
+生生化化	sheng sheng hua hua	3
+湿湿黏黏	shi shi nian nian	3
+疏疏朗朗	shu shu lang lang	3
+爽爽快快	shuang shuang kuai kuai	3
+死死活活	si si huo huo	3
+酸酸咸咸	suan suan xian xian	3
+甜甜软软	tian tian ruan ruan	3
+完完美美	wan wan mei mei	3
+温温软软	wen wen ruan ruan	3
+五五六六	wu wu liu liu	3
+细细滑滑	xi xi hua hua	3
+洗洗弄弄	xi xi nong nong	3
+先先后后	xian xian hou hou	3
+消消停停	xiao xiao ting ting	3
+形形式式	xing xing shi shi	3
+掩掩藏藏	yan yan cang cang	3
+窈窈冥冥	yao yao ming ming	3
+幽幽暗暗	you you an an	3
+郁郁苍苍	yu yu cang cang	3
+迂迂回回	yu yu hui hui	3
+枝枝节节	zhi zhi jie jie	3
+吱吱喳喳	zhi zhi zha zha	3
+纷纷穰穰	fen fen rang rang	3
+栖栖遑遑	qi qi huang huang	3
+杳杳冥冥	yao yao ming ming	3
+支支节节	zhi zhi jie jie	3
+嗷嗷栖栖	ao ao xi xi	2
+剥剥啄啄	bao bao zhuo zhuo	2
+儦儦俟俟	biao biao qi qi	2
+啴啴焞焞	chan chan tun tun	2
+纯纯常常	chun chun chang chang	2
+村村镇镇	cun cun zhen zhen	2
+底底切切	di di qie qie	2
+独独漉漉	du du lu lu	2
+端端庄庄	duan duan zhuang zhuang	2
+岌岌堂堂	ji ji tang tang	2
+捷捷幡幡	jie jie fan fan	2
+窘窘蠢蠢	jiong jiong chun chun	2
+媒媒晦晦	mei mei hui hui	2
+密密堂堂	mi mi tang tang	2
+邈邈昭昭	miao miao zhao zhao	2
+肃肃荧荧	su su ying ying	2
+巍巍颀颀	wei wei qi qi	2
+兀兀陶陶	wu wu tao tao	2
+乡乡村村	xiang xiang cun cun	2
+乡乡镇镇	xiang xiang zhen zhen	2
+猗猗娭娭	yi yi ai ai	2
+泄泄融融	yi yi rong rong	2
+怡怡愉愉	yi yi yu yu	2
+瀛瀛溶溶	ying ying rong rong	2
+终终始始	zhong zhong shi shi	2
+绊绊磕磕	ban ban ke ke	2
+半半拉拉	ban ban la la	2
+病病殃殃	bing bing yang yang	2
+擦擦洗洗	ca ca xi xi	2
+迟迟疑疑	chi chi yi yi	2
+打打谈谈	da da tan tan	2
+颠颠簸簸	dian dian bo bo	2
+咚咚锵锵	dong dong qiang qiang	2
+尴尴尬尬	gan gan ga ga	2
+花花哨哨	hua hua shao shao	2
+娇娇滴滴	jiao jiao di di	2
+娇娇嫩嫩	jiao jiao nen nen	2
+叫叫嚷嚷	jiao jiao rang rang	2
+娇娇弱弱	jiao jiao ruo ruo	2
+空空洞洞	kong kong dong dong	2
+空空旷旷	kong kong kuang kuang	2
+宽宽窄窄	kuan kuan zhai zhai	2
+劳劳碌碌	lao lao lu lu	2
+磊磊落落	lei lei luo luo	2
+烈烈轰轰	lie lie hong hong	2
+笼笼统统	long long tong tong	2
+忙忙乱乱	mang mang luan luan	2
+茫茫渺渺	mang mang miao miao	2
+木木呆呆	mu mu dai dai	2
+南南北北	nan nan bei bei	2
+挠挠痒痒	nao nao yang yang	2
+黏黏稠稠	nian nian chou chou	2
+嗫嗫嚅嚅	nie nie ru ru	2
+跑跑走走	pao pao zou zou	2
+奇奇蒂蒂	qi qi di di	2
+牵牵扯扯	qian qian che che	2
+扰扰攘攘	rao rao rang rang	2
+热热烈烈	re re lie lie	2
+软软滑滑	ruan ruan hua hua	2
+善善恶恶	shan shan wu e	2
+试试探探	shi shi tan tan	2
+酥酥痒痒	su su yang yang	2
+条条杠杠	tiao tiao gang gang	2
+团团簇簇	tuan tuan cu cu	2
+新新旧旧	xin xin jiu jiu	2
+羞羞怯怯	xiu xiu qie qie	2
+喧喧嚷嚷	xuan xuan rang rang	2
+真真诚诚	zhen zhen cheng cheng	2
+整整洁洁	zheng zheng jie jie	2
+枝枝叉叉	zhi zhi cha cha	2
+自自在在	zi zi zai zai	2
+绊绊拉拉	ban ban la la	2
+安安然然	an an ran ran	2
+八八九九	ba ba jiu jiu	2
+哔哔叭叭	bi bi ba ba	2
+啵啵鱼鱼	bo bo yu yu	2
+长长细细	chang chang xi xi	2
+出出入入	chu chu ru ru	2
+荡荡悠悠	dang dang you you	2
+得得失失	de de shi shi	2
+低低沉沉	di di chen chen	2
+颠颠倒倒	dian dian dao dao	2
+跌跌爬爬	die die pa pa	2
+抖抖擞擞	dou dou sou sou	2
+敦敦实实	dun dun shi shi	2
+风风韵韵	feng feng yun yun	2
+旮旮旯旯	ga ga la la	2
+咕咕噜噜	gu gu lu lu	2
+光光亮亮	guang guang liang liang	2
+和和平平	he he ping ping	2
+和和顺顺	he he shun shun	2
+厚厚实实	hou hou shi shi	2
+黄黄白白	huang huang bai bai	2
+挤挤攘攘	ji ji rang rang	2
+尖尖长长	jian jian chang chang	2
+磕磕撞撞	ke ke zhuang zhuang	2
+乐乐陶陶	le le tao tao	2
+零零总总	ling ling zong zong	2
+描描画画	miao miao hua hua	2
+忸忸怩怩	niu niu ni ni	2
+扭扭歪歪	niu niu wai wai	2
+胖胖瘦瘦	pang pang shou shou	2
+泼泼洒洒	po po sa sa	2
+凄凄凉凉	qi qi liang liang	2
+青青涩涩	qing qing se se	2
+轻轻易易	qing qing yi yi	2
+轻轻盈盈	qing qing ying ying	2
+曲曲弯弯	qu qu wan wan	2
+攘攘熙熙	rang rang xi xi	2
+融融洽洽	rong rong qia qia	2
+柔柔顺顺	rou rou shun shun	2
+洒洒洋洋	sa sa yang yang	2
+瑟瑟缩缩	se se suo suo	2
+闪闪躲躲	shan shan duo duo	2
+深深刻刻	shen shen ke ke	2
+胜胜负负	sheng sheng fu fu	2
+实实际际	shi shi ji ji	2
+四四三三	si si san san	2
+酥酥软软	su su ruan ruan	2
+酸酸麻麻	suan suan ma ma	2
+挑挑剔剔	tiao tiao ti ti	2
+停停当当	ting ting dang dang	2
+婷婷袅袅	ting ting niao niao	2
+巍巍颤颤	wei wei chan chan	2
+细细弯弯	xi xi wan wan	2
+细细致致	xi xi zhi zhi	2
+心心恋恋	xin xin lian lian	2
+兴兴头头	xing xing tou tou	2
+羞羞涩涩	xiu xiu se se	2
+吆吆喝喝	yao yao he he	2
+摇摇曳曳	yao yao ye ye	2
+叶叶心心	ye ye xin xin	2
+一一二二	yi yi er er	2
+阴阴暗暗	yin yin an an	2
+氤氤氲氲	yin yin yun yun	2
+战战惶惶	zhan zhan huang huang	2
+正正堂堂	zheng zheng tang tang	2
+做做停停	zuo zuo ting ting	2
+墩墩实实	dun dun shi shi	2
+曲曲湾湾	qu qu wan wan	2
+拆拆洗洗	chai chai xi xi	2
+猖猖狂狂	chang chang kuang kuang	2
+呆呆邓邓	dai dai deng deng	2
+单单简简	dan dan jian jian	2
+颠颠仆仆	dian dian pu pu	2
+顶顶撞撞	ding ding zhuang zhuang	2
+搞搞弄弄	gao gao nong nong	2
+嘿嘿呦呦	hei hei you you	2
+哄哄翕翕	hong hong xi xi	2
+黄黄叶叶	huang huang ye ye	2
+唧唧哝哝	ji ji nong nong	2
+拘拘缩缩	ju ju suo suo	2
+碌碌庸庸	lu lu yong yong	2
+埋埋藏藏	mai mai cang cang	2
+毛毛嘟嘟	mao mao du du	2
+毛毛猫猫	mao mao mao mao	2
+蒙蒙昧昧	meng meng mei mei	2
+密密疏疏	mi mi shu shu	2
+泯泯棼棼	min min fen fen	2
+黏黏懒懒	nian nian lan lan	2
+拼拼读读	pin pin du du	2
+乞乞缩缩	qi qi suo suo	2
+溶溶荡荡	rong rong dang dang	2
+软软茸茸	ruan ruan rong rong	2
+瘦瘦怯怯	shou shou qie qie	2
+数数爸爸	shu shu ba ba	2
+歪歪趔趔	wai wai lie lie	2
+行行停停	xing xing ting ting	2
+呀呀丫丫	ya ya ya ya	2
+勇勇敢敢	yong yong gan gan	2
+迂迂曲曲	yu yu qu qu	2
+圆圆缺缺	yuan yuan que que	2
+种种式式	zhong zhong shi shi	2
+朱朱粉粉	zhu zhu fen fen	2
+嘴嘴舌舌	zui zui she she	2
+肮肮脏脏	ang ang zang zang	2
+摆摆摇摇	bai bai yao yao	2
+半半路路	ban ban lu lu	2
+仓仓促促	cang cang cu cu	2
+长长尖尖	chang chang jian jian	2
+长长宽宽	chang chang kuan kuan	2
+长长窄窄	chang chang zhai zhai	2
+楚楚谡谡	chu chu su su	2
+吹吹拍拍	chui chui pai pai	2
+叨叨唠唠	dao dao lao lao	2
+嘟嘟噜噜	du du lu lu	2
+方方长长	fang fang chang chang	2
+疯疯狂狂	feng feng kuang kuang	2
+公公道道	gong gong dao dao	2
+公公平平	gong gong ping ping	2
+憨憨厚厚	han han hou hou	2
+憨憨胖胖	han han pang pang	2
+黑黑长长	hei hei chang chang	2
+惶惶惑惑	huang huang huo huo	2
+慌慌急急	huang huang ji ji	2
+急急巴巴	ji ji ba ba	2
+继继承承	ji ji cheng cheng	2
+叽叽嘎嘎	ji ji ga ga	2
+鸡鸡狗狗	ji ji gou gou	2
+继继绳绳	ji ji sheng sheng	2
+胶胶扰扰	jiao jiao rao rao	2
+街街巷巷	jie jie xiang xiang	2
+谨谨慎慎	jin jin shen shen	2
+啾啾唧唧	jiu jiu ji ji	2
+坑坑洞洞	keng keng dong dong	2
+苦苦涩涩	ku ku se se	2
+买买卖卖	mai mai mai mai	2
+满满实实	man man shi shi	2
+茫茫荡荡	mang mang dang dang	2
+密密丛丛	mi mi cong cong	2
+迷迷怔怔	mi mi zheng zheng	2
+苗苗条条	miao miao tiao tiao	2
+袅袅娉娉	niao niao ping ping	2
+跑跑颠颠	pao pao dian dian	2
+劈劈拍拍	pi pi pai pai	2
+扑扑簌簌	pu pu su su	2
+清清澈澈	qing qing che che	2
+青青葱葱	qing qing cong cong	2
+清清浊浊	qing qing zhuo zhuo	2
+溶溶漾漾	rong rong yang yang	2
+散散落落	san san luo luo	2
+三三四四	san san si si	2
+沙沙哑哑	sha sha ya ya	2
+山山岭岭	shan shan ling ling	2
+升升跌跌	sheng sheng die die	2
+实实惠惠	shi shi hui hui	2
+说说唱唱	shuo shuo chang chang	2
+四四六六	si si liu liu	2
+酸酸苦苦	suan suan ku ku	2
+堂堂皇皇	tang tang huang huang	2
+停停开开	ting ting kai kai	2
+歪歪曲曲	wai wai qu qu	2
+五五三三	wu wu san san	2
+洗洗擦擦	xi xi ca ca	2
+熙熙融融	xi xi rong rong	2
+笑笑哭哭	xiao xiao ku ku	2
+丫丫叉叉	ya ya cha cha	2
+夜夜朝朝	ye ye zhao zhao	2
+悠悠忽忽	you you hu hu	2
+郁郁菲菲	yu yu fei fei	2
+郁郁芊芊	yu yu qian qian	2
+窄窄长长	zhai zhai chang chang	2
+招招式式	zhao zhao shi shi	2
+作作索索	zuo zuo suo suo	2
+啪啪砰砰	pa pa peng peng	1
+砰砰啪啪	peng peng pa pa	1
+玻璃天花板	bo li tian hua ban	32
+雌竞	ci jing	32
+荡妇羞辱	dang fu xiu ru	32
+倒楣	dao mei	80
+倒楣鬼	dao mei gui	80
+倒楣事	dao mei shi	80
+服美役	fu mei yi	32
+父权制	fu quan zhi	32
+冠姓权	guan xing quan	32
+护女	hu nv	32
+婚恋市场	hun lian shi chang	32
+婚女	hun nv	32
+婚姻制度	hun yin zhi du	32
+婚育	hun yu	32
+婚育惩罚	hun yu cheng fa	32
+愱殬	ji du	80
+愱殬心	ji du xin	80
+激进女性主义	ji jin nv xing zhu yi	32
+家务劳动	jia wu lao dong	32
+交叉性	jiao cha xing	32
+娇妻文学	jiao qi wen xue	32
+媎媎	jie jie	18
+媎妹	jie mei	25
+姐妹情谊	jie mei qing yi	32
+利男	li nan	18
+利女	li nv	32
+媚男	mei nan	32
+母父	mu fu	32
+母职惩罚	mu zhi cheng fa	32
+母职规训	mu zhi gui xun	32
+男凝	nan ning	18
+男权制	nan quan zhi	32
+男性霸权	nan xing ba quan	32
+男性凝视	nan xing ning shi	32
+男性中心主义	nan xing zhong xin zhu yi	32
+内化厌女	nei hua yan nv	32
+妳们	ni men	140
+女本位	nv ben wei	32
+女男	nv nan	32
+女权姐妹	nv quan jie mei	32
+女性本位	nv xing ben wei	32
+女性共同体	nv xing gong tong ti	32
+女性互助	nv xing hu zhu	32
+女性觉醒	nv xing jue xing	32
+女性联结	nv xing lian jie	32
+女性情谊	nv xing qing yi	32
+女性乌托邦	nv xing wu tuo bang	32
+女性叙事	nv xing xu shi	32
+女性意识	nv xing yi shi	32
+女性主体性	nv xing zhu ti xing	32
+闝倡	piao chang	80
+闝倡罪	piao chang zui	80
+闝客	piao ke	80
+闝宿	piao su	80
+闝资	piao zi	80
+亲女	qin nv	32
+情绪劳动	qing xu lao dong	32
+祛魅	qu mei	32
+去男性中心化	qu nan xing zhong xin hua	32
+去性缘化	qu xing yuan hua	32
+容貌焦虑	rong mao jiao lv	32
+丧偶式育儿	sang ou shi yu er	32
+生态女性主义	sheng tai nv xing zhu yi	32
+生育权	sheng yu quan	32
+生育自主权	sheng yu zi zhu quan	32
+脱魅	tuo mei	32
+脱美役	tuo mei yi	32
+脱役	tuo yi	16
+无偿劳动	wu chang lao dong	32
+吸女	xi nv	32
+向女	xiang nv	32
+性别等级	xing bie deng ji	32
+性别规训	xing bie gui xun	32
+性别刻板印象	xing bie ke ban yin xiang	32
+性客体化	xing ke ti hua	32
+性缘关系	xing yuan guan xi	32
+性缘脑	xing yuan nao	32
+雄竞	xiong jing	32
+厌女症	yan nv zheng	32
+隐形劳动	yin xing lao dong	32
+再生产劳动	zai sheng chan lao dong	32
+照护劳动	zhao hu lao dong	32
+忮忌	zhi ji	80
+忮忌心	zhi ji xin	80
+自我客体化	zi wo ke ti hua	32
+自由主义女性主义	zi you zhu yi nv xing zhu yi	32

@@ -151,7 +151,7 @@
         if(!snapshot(true)){flashStatus("备份失败，已取消恢复");view=View::Editor;return;}
         if(!store.save(previewText)){flashStatus("恢复失败，原稿已保留");view=View::Editor;return;}
         doc.setText(previewText);doc.setCaret(doc.text().size());selection.reset();counts.reset();
-        savedWords=countWriting(doc.text()).words;rememberedPage=scrollOrigin=0;
+        savedCounts=countWriting(doc.text());rememberedPage=scrollOrigin=0;
         snapshotDue=true;updateLayout();view=View::Editor;flashStatus("已恢复，原稿留在重要版本中");
     }
     void browse(Shelf kind,const std::string& query={}){
@@ -257,12 +257,12 @@
         for(const auto& path:entries){
             if(path==focus)selected=int(labels.size());
             try{
-                auto n=countWriting(DocumentStore(path.string()).original()).words;
+                auto n=amount(countWriting(DocumentStore(path.string()).original()));
                 words+=n;
-                labels.push_back(std::string(stages[loadState(path).progress])+"  "+std::to_string(n)+" 字   "+path.filename().string());
+                labels.push_back(std::string(stages[loadState(path).progress])+"  "+std::to_string(n)+" "+unit()+"   "+path.filename().string());
             }catch(const std::exception&){labels.push_back("无法读取  "+path.filename().string());}
         }
-        shelfTitle=documentDirectory().filename().string()+"   "+std::to_string(entries.size())+" 章   "+std::to_string(words)+" 字";
+        shelfTitle=documentDirectory().filename().string()+"   "+std::to_string(entries.size())+" 章   "+std::to_string(words)+" "+unit();
         shelf=Shelf::Chapters;view=View::Shelf;
     }
     void adjacent(int delta){
@@ -323,7 +323,7 @@
         order.insert(it==order.end()?it:it+1,path);
         const bool ordered=saveOrder(order);
         doc.setText(store.original());counts.reset();selection.reset();updateLayout();
-        savedWords=countWriting(doc.text()).words;snapshotDue=true;
+        savedCounts=countWriting(doc.text());snapshotDue=true;
         openDocument(path);
         if(!ordered)flashStatus("已分章，排序保存失败");
     }

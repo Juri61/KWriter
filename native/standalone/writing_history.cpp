@@ -9,7 +9,7 @@
 
 namespace kwriter {
 namespace {
-constexpr auto version="KWriterWriting2";
+constexpr auto version="KWriterWriting3";
 constexpr std::uint64_t maxValue=1000000000000ULL;
 bool dateKey(const std::string& value){
     if(value.size()!=10||value[4]!='-'||value[7]!='-')return false;
@@ -65,14 +65,15 @@ WritingHistory::WritingHistory(std::string path):path_(std::move(path)){
     std::ifstream input(path_);
     std::string header;
     if(!(input>>header))return;
-    if(header==version){
+    if(header==version||header=="KWriterWriting2"){
         std::uint64_t undated=0;
         if(!(input>>undated)||undated>maxValue)return;
         undatedSeconds_=undated;
         std::string date;
         WritingDay day;
         while(days_.size()<40000&&input>>date>>day.seconds>>day.words){
-            if(dateKey(date)&&day.seconds<=maxValue&&day.words<=maxValue)days_[date]=day;
+            if(header==version&&!(input>>day.characters>>day.withPunctuation))break;
+            if(dateKey(date)&&day.characters<=maxValue&&day.withPunctuation<=maxValue&&day.seconds<=maxValue&&day.words<=maxValue)days_[date]=day;
         }
     }else{
         // 0.1.10 stored one dated duration and a lifetime total.
@@ -93,21 +94,25 @@ WritingDay WritingHistory::total()const{
     for(const auto& item:days_){
         result.seconds+=item.second.seconds;
         result.words+=item.second.words;
+        result.characters+=item.second.characters;
+        result.withPunctuation+=item.second.withPunctuation;
     }
     return result;
 }
 void WritingHistory::add(const std::string& date,WritingDay entry){
-    if((!entry.seconds&&!entry.words)||!dateKey(date))return;
+    if((!entry.seconds&&!entry.words&&!entry.characters&&!entry.withPunctuation)||!dateKey(date))return;
     auto& day=days_[date];
     day.seconds=std::min(maxValue,day.seconds+std::min(maxValue,entry.seconds));
     day.words=std::min(maxValue,day.words+std::min(maxValue,entry.words));
+    day.characters=std::min(maxValue,day.characters+std::min(maxValue,entry.characters));
+    day.withPunctuation=std::min(maxValue,day.withPunctuation+std::min(maxValue,entry.withPunctuation));
     dirty_=true;
 }
 bool WritingHistory::save(){
     if(path_.empty()||!dirty_)return true;
     std::ostringstream text;
     text<<version<<' '<<undatedSeconds_<<'\n';
-    for(const auto& item:days_)text<<item.first<<' '<<item.second.seconds<<' '<<item.second.words<<'\n';
+    for(const auto& item:days_)text<<item.first<<' '<<item.second.seconds<<' '<<item.second.words<<' '<<item.second.characters<<' '<<item.second.withPunctuation<<'\n';
     std::string error;
     if(!atomicFile(path_,text.str(),error))return false;
     dirty_=false;

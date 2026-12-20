@@ -9,6 +9,7 @@
 namespace kwriter {
 namespace {
 bool continuation(unsigned char c) { return (c & 0xc0) == 0x80; }
+}
 std::size_t scalarSize(std::string_view s, std::size_t p) {
     if (p >= s.size()) return 0;
     const auto c = static_cast<unsigned char>(s[p]);
@@ -22,6 +23,7 @@ std::size_t scalarSize(std::string_view s, std::size_t p) {
     }
     return n;
 }
+namespace {
 std::size_t previous(std::string_view s, std::size_t p) {
     if (!p) return 0;
     --p;
@@ -183,7 +185,10 @@ Layout layoutText(std::string_view text, int width, const Measure& measure, Para
             const auto initial=line.front();
             const auto lead=line.find_first_not_of(' ');
             const char marker=lead<4&&lead<line.size()?line[lead]:0;
-            heading=marker=='#';
+            if(marker=='#'){
+                const auto hashes=line.find_first_not_of('#',lead);
+                heading=hashes!=line.npos&&hashes-lead<=6&&(line[hashes]==' '||line[hashes]=='\t');
+            }
             if(initial==' '||initial=='\t'||line.substr(0,3)=="　"||heading||initial=='>'||initial=='|'||
                line.substr(0,2)=="- "||line.substr(0,2)=="* "||line.substr(0,2)=="+ "||
                line.substr(0,3)=="---"||line.substr(0,3)=="***"||line.substr(0,3)=="___")prose=false;
@@ -240,7 +245,7 @@ Layout layoutText(std::string_view text, int width, const Measure& measure, Para
             return ranges;
         };
         auto ranges=wrap(column);
-        if(style.document&&heading&&ranges.size()>=2&&ranges.size()<=6){
+        if(style.reader&&heading&&ranges.size()>=2&&ranges.size()<=6){
             const size_t target=ranges.size();
             int lower=std::max(1,column*2/3),upper=column;
             while(lower<upper){
@@ -250,7 +255,7 @@ Layout layoutText(std::string_view text, int width, const Measure& measure, Para
             auto balanced=wrap(lower);
             if(balanced.size()==target)ranges=std::move(balanced);
         }
-        if(style.document&&ranges.size()>1){
+        if(style.reader&&ranges.size()>1){
             auto& prev=ranges[ranges.size()-2];auto& last=ranges.back();
             int meaningful=0;
             for(size_t j=last.first;j<last.second;++j)meaningful+=han(glyphs[j].cp)||latin(scalar(j));

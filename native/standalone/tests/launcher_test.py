@@ -15,6 +15,7 @@ assert "killall" not in source
 assert "lipc-set-prop" not in source
 assert "powerd" in source and "goingToScreenSaver,readyToSuspend" in source
 assert 'kill -CONT "$pid"' in source and '${2:-}' in source
+assert source.index('kill -CONT "$pid"') < source.index('wait "$LISTENER"')
 assert "SIGSTOP" not in source or "kill -STOP" in source
 assert "--experimental-pause-ui" in source
 assert "/mnt/us/KWriterNative/documents" in source
@@ -24,7 +25,7 @@ assert len(menu["items"][0]["items"]) == 4
 ET.parse(root / "config.xml")
 
 with tempfile.TemporaryDirectory(prefix="kw-launch-test-") as folder:
-    base = Path(folder)
+    base = Path(folder).resolve()
     shutil.copy(root / "launch.sh", base / "launch.sh")
     app = base / "kwriter-native"
     listing = base / "mock-keyboards"
@@ -52,12 +53,24 @@ esac
     probe = launch("--probe")
     assert probe.returncode == 0 and probe.stdout == listing.read_text()
     assert (base / "keyboards.txt").read_text() == probe.stdout
-    for model in ("KPW5", "Basic-2022", "Basic-2024", "KPW6", "outside the test batch"):
+    for model in ("Basic-2016","Basic-2019","KO1","KO2","KO3","KPW4","Scribe-2022","Scribe-2024","Scribe-2025","Scribe-Colorsoft","KPW5", "Basic-2022", "Basic-2024", "KPW6", "outside the test batch"):
         env["MOCK_DISPLAY"] = model
         display = launch("--check-device")
         assert (display.returncode == 0) == (model != "outside the test batch")
         assert display.stdout.splitlines()[-1] == model
         assert (base / "device-check.txt").read_text() == display.stdout
+    legacy=base/"kindlepw2"
+    legacy.mkdir()
+    shutil.copy(app,legacy/app.name)
+    mock=source.replace('/lib/ld-linux-armhf.so.3',str(base/'hard')).replace('/lib/ld-linux.so.3',str(base/'soft'))
+    (base/'launch.sh').write_text(mock)
+    (base/'soft').touch()
+    env['MOCK_DISPLAY']='KO2'
+    assert f'Runtime: {legacy/app.name}' in launch('--check-device').stdout
+    (base/'hard').touch()
+    assert f'Runtime: {app}' in launch('--check-device').stdout
+    (base/'launch.sh').write_text(source)
+    env['MOCK_DISPLAY']='outside the test batch'
     guard = base / "guard-launch.sh"
     guard.write_text(source.replace('[ "$(id -u)" = 0 ] || fail', 'true || fail')
                      .replace('[ -e /dev/fb0 ] && [ -d /dev/input ] || fail', 'true || fail'))
@@ -89,6 +102,10 @@ esac
     assert "Selected keyboard: /dev/input/event5" in check_startup("Kindle root context required")
     subprocess.run(["sh", "-n", str(root / "KWriter Native.sh")], check=True)
     assert "/mnt/us/extensions/kwriter-native/launch.sh --scriptlet" in (root / "KWriter Native.sh").read_text()
+    import base64
+    header=(root/"KWriter Native.sh").read_text().splitlines()[:6]
+    icon=next(line for line in header if line.startswith("# Icon: data:image/png;base64,"))
+    assert base64.b64decode(icon.split(",",1)[1],validate=True).startswith(b"\x89PNG\r\n\x1a\n")
     # Exercise delayed Bluetooth registration without entering device code.
     cold_launch = base / "cold-launch.sh"
     cold_launch.write_text(source.replace('[ "$(id -u)" = 0 ]; then','[ "$(id -u)" = 501 ]; then'))

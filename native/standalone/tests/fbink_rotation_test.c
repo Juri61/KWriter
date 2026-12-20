@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "../fbink_rotation.h"
 #include <assert.h>
+#include "../kindle_models.h"
 
 static void check_screen(unsigned width,unsigned height)
 {
@@ -31,6 +32,19 @@ static void check_screen(unsigned width,unsigned height)
 
 int main(void)
 {
+    assert(!strcmp(kw_model("Eanab",false),"Basic-2016"));
+    assert(!strcmp(kw_model("Jaeger",false),"Basic-2019"));
+    assert(!kw_model("Eanab",true)&&!kw_model("Jaeger",true)&&!kw_model("Bourbon",false));
+    assert(!strcmp(kw_model("Whisky",false),"KO1"));
+    assert(!strcmp(kw_model("Cognac",false),"KO2"));
+    assert(!strcmp(kw_model("Stinger",false),"KO3"));
+    assert(!strcmp(kw_model("Moonshine",false),"KPW4"));
+    assert(kw_model("Barolo",true)&&kw_model("Pisco",true));
+    assert(kw_model("Paloma",true)&&kw_model("Calvados",true));
+    assert(!kw_model("Unknown",true)&&!kw_model("Stinger",true));
+    check_screen(1264,1680);
+    check_screen(1860,2480);
+    check_screen(1980,2640);
     check_screen(1236,1648);
     check_screen(1072,1448);
     check_screen(1272,1696);

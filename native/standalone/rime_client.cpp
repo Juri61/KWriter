@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "rime_client.hpp"
+#include "power_log.hpp"
 #include <stdexcept>
 #include <iostream>
 #include <cstring>
@@ -17,7 +18,9 @@ namespace {
 const char* schemaId(InputScheme scheme){
     switch(scheme){
         case InputScheme::Sogou:return "kwriter_sogou";
+        case InputScheme::Natural:return "kwriter_natural";
         case InputScheme::Flypy:return "kwriter_flypy";
+        case InputScheme::Wubi98:return "kwriter_wubi98";
         case InputScheme::Wubi86:return "kwriter_wubi86";
         default:return "kwriter_full";
     }
@@ -58,16 +61,47 @@ template<class F>std::string read(F fn) {
 Composition parseComposition(const std::string& s) {
     Composition out;out.raw=field(s,"raw");out.preedit=field(s,"preedit");
     auto p=s.find("\"candidates\":[");if(p==std::string::npos)throw std::runtime_error("Rime candidates missing");p+=14;
+    auto cursor=s.find("\"cursor\":");
+    out.cursor=cursor==std::string::npos?out.preedit.size():
+        std::min<size_t>(out.preedit.size(),std::stoul(s.substr(cursor+9)));
+    bool ended=false;
     while(p<s.size()&&s[p]!=']'){
         if(s[p]==','){++p;continue;}
         if(out.candidates.size()>=64)throw std::runtime_error("Rime candidate limit");
-        out.candidates.push_back(stringAt(s,p));
+        auto candidate=stringAt(s,p);
+        // Candidate indices are absolute in Rime. An empty entry ends this page
+        // without renumbering the choices that the user can select.
+        if(candidate.empty())ended=true;
+        if(!ended)out.candidates.push_back(std::move(candidate));
     }
     if(p>=s.size())throw std::runtime_error("invalid candidate list");
-    out.more=s.find("\"has_more\":true",p)!=std::string::npos;return out;
+    out.more=!ended&&!out.candidates.empty()&&s.find("\"has_more\":true",p)!=std::string::npos;return out;
 }
 RimeClient::RimeClient(const std::string& shared,const std::string& user):shared_(shared),user_(user) {}
+void RimeClient::restoreStrict(){
+    if(!strict_)return;
+    kwrime_destroy(session_);
+    session_=strict_;strict_=nullptr;partial_=false;
+}
+bool RimeClient::toggleCorrection(InputScheme scheme,const std::string& raw){
+    if(strict_){if(partial_)return false;restoreStrict();return true;}
+    if(!session_||raw.empty()||isWubi(scheme))return false;
+    auto current=snapshot();
+    // Replaying raw keys would discard any prefix already chosen by the writer.
+    if(current.cursor!=current.preedit.size()||current.preedit.find_first_not_of("abcdefghijklmnopqrstuvwxyz; '")!=std::string::npos)return false;
+    char error[512]{};
+    const auto id=std::string(schemaId(scheme))+"_correct";
+    auto trial=kwrime_create(id.c_str(),error,sizeof(error));
+    if(!trial)return false;
+    for(unsigned char c:raw)if(kwrime_process(trial,c,0)!=1){kwrime_destroy(trial);return false;}
+    strict_=session_;session_=trial;
+    try{
+        if(snapshot().raw==raw&&commit().empty())return true;
+    }catch(...){restoreStrict();throw;}
+    restoreStrict();return false;
+}
 bool RimeClient::restart(InputScheme scheme){
+    restoreStrict();
     if(session_){kwrime_destroy(session_);session_=nullptr;}
     char error[4096]{};
     if(kwrime_init(shared_.c_str(),user_.c_str(),error,sizeof(error)))
@@ -75,13 +109,13 @@ bool RimeClient::restart(InputScheme scheme){
     if(!session_)std::cerr<<"Rime: "<<error<<'\n';
     return session_!=nullptr;
 }
-RimeClient::~RimeClient(){if(session_)kwrime_destroy(session_);}
-bool RimeClient::process(int key){int n=kwrime_process(session_,key,0);if(n<0)throw std::runtime_error("Rime process failed");return n==1;}
-bool RimeClient::select(int index){int n=kwrime_select(session_,index);if(n<0)throw std::runtime_error("Rime selection failed");return n==1;}
-void RimeClient::clear(){kwrime_clear(session_);}
-bool RimeClient::scheme(InputScheme scheme){
-    return session_?kwrime_schema(session_,schemaId(scheme))==1:restart(scheme);
+RimeClient::~RimeClient(){restoreStrict();if(session_)kwrime_destroy(session_);}
+bool RimeClient::process(int key){PowerSpan timer(elapsed_);if(strict_&&!partial_&&key!=0xff0d)restoreStrict();int n=kwrime_process(session_,key,0);if(n<0)throw std::runtime_error("Rime process failed");return n==1;}
+bool RimeClient::select(int index){PowerSpan timer(elapsed_);int n=kwrime_select(session_,index);if(n<0)throw std::runtime_error("Rime selection failed");if(n==1&&strict_)partial_=true;return n==1;}
+void RimeClient::clear(){PowerSpan timer(elapsed_);restoreStrict();kwrime_clear(session_);}
+bool RimeClient::scheme(InputScheme scheme){PowerSpan timer(elapsed_);
+    restoreStrict();return session_?kwrime_schema(session_,schemaId(scheme))==1:restart(scheme);
 }
-Composition RimeClient::snapshot(int offset,int count){return parseComposition(read([&](char* b,size_t n){return kwrime_snapshot(session_,offset,count,b,n);}));}
-std::string RimeClient::commit(){return read([&](char* b,size_t n){return kwrime_take_commit(session_,b,n);});}
+Composition RimeClient::snapshot(int offset,int count){PowerSpan timer(elapsed_);return parseComposition(read([&](char* b,size_t n){return kwrime_snapshot(session_,offset,count,b,n);}));}
+std::string RimeClient::commit(){PowerSpan timer(elapsed_);return read([&](char* b,size_t n){return kwrime_take_commit(session_,b,n);});}
 }

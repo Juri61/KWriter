@@ -11,30 +11,48 @@ bool joinableDamage(Rect a,Rect b){
     const bool horizontal=a.y==b.y&&a.height==b.height&&(a.x+a.width==b.x||b.x+b.width==a.x);
     return intersects(a,b)||vertical||horizontal;
 }
-std::vector<Rect> frameDamage(const Scene& before,const Scene& after,Rect screen){
-    std::map<std::string,Element> old,next;for(const auto& e:before)old[e.id]=e;for(const auto& e:after)next[e.id]=e;
-    std::vector<Rect> dirty;
-    for(const auto& e:before){auto f=next.find(e.id);if(f==next.end()||!(e==f->second))dirty.push_back(e.box);}
-    for(const auto& e:after){auto f=old.find(e.id);if(f==old.end()||!(e==f->second))dirty.push_back(e.box);}
-    // FBInk draws whole text rectangles. Close damage over intersecting nodes
-    // before drawing, so repainting a body row never erases an unchanged pane
-    // outside the submitted refresh rectangle. Keep disjoint status/body bands.
-    bool changed=true;while(changed){changed=false;
-        for(auto& d:dirty){for(const auto& e:after)if(intersects(d,e.box)){
-            auto u=clamp(unite(d,e.box),screen);
-            if(u.x!=d.x||u.y!=d.y||u.width!=d.width||u.height!=d.height){d=u;changed=true;}
-        }}
-        for(size_t i=0;i<dirty.size();++i)for(size_t j=i+1;j<dirty.size();){
-            if(joinableDamage(dirty[i],dirty[j])){dirty[i]=unite(dirty[i],dirty[j]);dirty.erase(dirty.begin()+j);changed=true;}else ++j;
-        }
+static bool mergeDamage(std::vector<Rect>& dirty){
+    bool merged=false;
+    for(size_t i=0;i<dirty.size();++i)for(size_t j=i+1;j<dirty.size();){
+        if(joinableDamage(dirty[i],dirty[j])){
+            dirty[i]=unite(dirty[i],dirty[j]);
+            dirty.erase(dirty.begin()+j);
+            merged=true;
+        }else ++j;
     }
-    for(auto& d:dirty)d=clamp(d,screen);
+    return merged;
+}
+std::vector<Rect> frameDamage(const Scene& before,const Scene& after,Rect screen,const ElementDamage& modified){
+    std::map<std::string,const Element*> old,next;
+    for(const auto& e:before)old[e.id]=&e;
+    for(const auto& e:after)next[e.id]=&e;
+    std::vector<Rect> dirty;
+    for(const auto& e:before)if(!next.count(e.id))dirty.push_back(clamp(e.box,screen));
+    for(const auto& e:after){
+        auto previous=old.find(e.id);
+        if(previous==old.end())dirty.push_back(clamp(e.box,screen));
+        else if(!(e==*previous->second))dirty.push_back(clamp(modified(*previous->second,e),screen));
+    }
+    while(mergeDamage(dirty)){}
     return dirty;
+}
+void closeDamage(std::vector<Rect>& dirty,const Scene& scene,Rect screen){
+    // Draw complete elements into the framebuffer in painter order.
+    // The physical refresh only needs to cover the original changed regions.
+    bool changed=true;
+    while(changed){
+        changed=false;
+        for(auto& d:dirty)for(const auto& e:scene)if(intersects(d,e.box)){
+            const auto u=clamp(unite(d,e.box),screen);
+            if(u.x!=d.x||u.y!=d.y||u.width!=d.width||u.height!=d.height){d=u;changed=true;}
+        }
+        changed=mergeDamage(dirty)||changed;
+    }
 }
 namespace {std::string xml(std::string s){std::string out;for(char c:s){if(c=='&')out+="&amp;";else if(c=='<')out+="&lt;";else if(c=='>')out+="&gt;";else if(c=='"')out+="&quot;";else out+=c;}return out;}}
 std::string svgPreview(const Scene& s,int w,int h,int interfacePx,int bodyPx){
     std::ostringstream o;o<<"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""<<w<<"\" height=\""<<h<<"\" viewBox=\"0 0 "<<w<<' '<<h<<"\"><rect width=\"100%\" height=\"100%\" fill=\"white\"/>";
-    for(const auto& e:s){const int px=e.bodyFont?bodyPx:interfacePx;o<<"<rect x=\""<<e.box.x<<"\" y=\""<<e.box.y<<"\" width=\""<<e.box.width<<"\" height=\""<<e.box.height<<"\" fill=\"rgb("<<e.bg<<','<<e.bg<<','<<e.bg<<")\""<<(e.border?" stroke=\"black\"":"")<<"/>";
+    for(const auto& e:s){const int px=e.bodyFont?bodyPx:interfacePx;o<<"<rect data-id=\""<<xml(e.id)<<"\" x=\""<<e.box.x<<"\" y=\""<<e.box.y<<"\" width=\""<<e.box.width<<"\" height=\""<<e.box.height<<"\" fill=\"rgb("<<e.bg<<','<<e.bg<<','<<e.bg<<")\""<<(e.border?" stroke=\"black\"":"")<<"/>";
         if(!e.text.empty())o<<"<text x=\""<<e.box.x<<"\" y=\""<<e.box.y+px<<"\" font-family=\"sans-serif\" font-size=\""<<px<<"\""<<(e.bold?" font-weight=\"bold\"":"")<<(e.italic?" font-style=\"italic\"":"")<<(e.strike?" text-decoration=\"line-through\"":"")<<" fill=\"rgb("<<e.fg<<','<<e.fg<<','<<e.fg<<")\">"<<xml(e.text)<<"</text>";
     }o<<"</svg>";return o.str();
 }

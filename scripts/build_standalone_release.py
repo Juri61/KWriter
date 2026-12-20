@@ -16,12 +16,14 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'native/standalone'
 BUILD = ROOT / '.build'
 DIST = ROOT / 'dist'
-VERSION = 'KWriter-Native-0.3.11-mtk-preview'
+VERSION = 'KWriter-Native-0.3.35-preview'
 APP_FILES = ['app.cpp', 'core.cpp', 'scene.cpp', 'document_store.cpp', 'input_evdev.cpp', 'touch_evdev.cpp', 'rime_client.cpp', 'lan_export.cpp', 'writing_history.cpp', 'third_party/qrcodegen/qrcodegen.cpp']
 COMPILED = ('default.yaml', 'kwriter.table.bin', 'kwriter.reverse.bin',
-            'kwriter_full.prism.bin', 'kwriter_sogou.prism.bin', 'kwriter_flypy.prism.bin',
-            'kwriter_full.schema.yaml', 'kwriter_sogou.schema.yaml', 'kwriter_flypy.schema.yaml',
-            'wubi86.table.bin', 'wubi86.reverse.bin', 'kwriter_wubi86.prism.bin', 'kwriter_wubi86.schema.yaml')
+            'kwriter_full.prism.bin', 'kwriter_sogou.prism.bin', 'kwriter_flypy.prism.bin', 'kwriter_natural.prism.bin',
+            'kwriter_full.schema.yaml', 'kwriter_sogou.schema.yaml', 'kwriter_flypy.schema.yaml', 'kwriter_natural.schema.yaml',
+            'kwriter_full_correct.schema.yaml', 'kwriter_sogou_correct.schema.yaml', 'kwriter_flypy_correct.schema.yaml', 'kwriter_natural_correct.schema.yaml',
+            'wubi86.table.bin', 'wubi86.reverse.bin', 'kwriter_wubi86.prism.bin', 'kwriter_wubi86.schema.yaml',
+            'wubi98.table.bin', 'wubi98.reverse.bin', 'kwriter_wubi98.prism.bin', 'kwriter_wubi98.schema.yaml')
 
 
 def run(args, **kwargs):
@@ -85,6 +87,10 @@ def main():
     host = out / 'kwriter-native-host'
     run(['clang++', *flags, '-pedantic', '-DKWRITER_HEADLESS', '-DKWRITER_TEST_RENAME_FALLBACK', *sources,
          '-L' + str(rime_host), '-lkwriter_rime', '-Wl,-rpath,' + str(rime_host), '-o', host])
+    probe_test = out / 'power-probe-test'
+    run(['clang++', *flags, BASE / 'tests/power_probe_test.cpp', '-o', probe_test])
+    with tempfile.TemporaryDirectory() as fake_kernel:
+        run([probe_test, fake_kernel])
     rotation_test = out / 'fbink-rotation-test'
     run(['clang', '-std=c11', '-Wall', '-Wextra', '-Werror',
          BASE / 'tests/fbink_rotation_test.c', '-o', rotation_test])
@@ -108,28 +114,38 @@ def main():
          '-L' + str(rime_host), '-lkwriter_rime', '-Wl,-rpath,' + str(rime_host), '-o', fault_test])
     run([sys.executable, BASE / 'tests/fbink_fault_test.py', fault_test, shared])
     env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=str(fbink / 'zig-cache'), ZIG_GLOBAL_CACHE_DIR=str(fbink / 'zig-global-cache'))
-    app = out / 'kwriter-native'
-    run([options.zig, 'c++', '-target', 'arm-linux-gnueabihf.2.20', '-mcpu=cortex_a9',
-         '--sysroot=' + str(options.sysroot), *flags, '-ffile-prefix-map=' + str(ROOT) + '=/kwriter',
-         '-Wl,-rpath,$ORIGIN', '-Wl,-s', *sources, '-L' + str(rime_arm.relative_to(ROOT)), '-lkwriter_rime',
-         '-L' + str(fbink.relative_to(ROOT)), '-lkwriter_fbink', '-o', app], env=env)
-    report = [audit(app), audit(rime_arm / 'libkwriter_rime.so'),
-              json.loads((fbink / 'elf-audit.json').read_text())]
-    assert set(report[0]['needed']) >= {'libkwriter_fbink.so', 'libkwriter_rime.so'}
-    report_path = out / 'elf-audit.json'
-    report_path.write_text(json.dumps(report, indent=2) + '\n')
     docs = ROOT / 'docs/kwriter-native-pw6.md'
     install_root = 'extensions/kwriter-native/'
-    install = {install_root + p.name: p for p in (app, rime_arm / 'libkwriter_rime.so',
-               fbink / 'libkwriter_fbink.so', report_path, BASE / 'config.xml', BASE / 'menu.json', BASE / 'launch.sh')}
+    install = {install_root + p.name: p for p in (BASE / 'config.xml', BASE / 'menu.json', BASE / 'launch.sh')}
+    for legacy in (False, True):
+        dest = out
+        prefix = install_root
+        extra = []
+        if legacy:
+            dest = out / 'kindlepw2'
+            dest.mkdir(exist_ok=True)
+            prefix += 'kindlepw2/'
+            rime_arm = BUILD / 'rime-kindlepw2/build-bridge'
+            extra = [rime_arm.parent / 'legacy_alloc.o']
+            fbink = BUILD / 'fbink-kindlepw2'
+            run([sys.executable, ROOT / 'scripts/build_standalone_fbink.py',
+                 '--zig', options.zig, '--sysroot', options.sysroot, '--legacy', '--output', fbink])
+        app = dest / 'kwriter-native'
+        run([options.zig, 'c++', '-target', 'arm-linux-gnueabi.2.12' if legacy else 'arm-linux-gnueabihf.2.20', '-mcpu=cortex_a9',
+             '--sysroot=' + str(options.sysroot), *flags, '-ffile-prefix-map=' + str(ROOT) + '=/kwriter',
+             '-Wl,-rpath,$ORIGIN', '-Wl,-s', *sources, *extra, '-L' + str(rime_arm.relative_to(ROOT)), '-lkwriter_rime',
+             '-L' + str(fbink.relative_to(ROOT)), '-lkwriter_fbink', '-o', app], env=env)
+        report = [audit(app, legacy), audit(rime_arm / 'libkwriter_rime.so', legacy),
+                  json.loads((fbink / 'elf-audit.json').read_text())]
+        assert set(report[0]['needed']) >= {'libkwriter_fbink.so', 'libkwriter_rime.so'}
+        report_path = dest / 'elf-audit.json'
+        report_path.write_text(json.dumps(report, indent=2) + '\n')
+        for path in (app, rime_arm / 'libkwriter_rime.so', fbink / 'libkwriter_fbink.so'):
+            install[prefix + path.name] = path
     install['documents/KWriter Native.sh'] = BASE / 'KWriter Native.sh'
-    install['README.zh-CN.md'] = docs
     install['KHP.zh-CN.md'] = ROOT / 'docs/KHP.md'
-    install[install_root + 'KHP.zh-CN.md'] = ROOT / 'docs/KHP.md'
     install['LICENSES/GPL-3.0.txt'] = ROOT / 'LICENSE'
     install['LICENSES/AGPL-3.0-only.txt'] = ROOT / 'LICENSES/AGPL-3.0-only.txt'
-    install['DEVICE-TEST.zh-CN.md'] = ROOT / 'docs/pw6-checklist.md'
-    install[install_root + 'README.zh-CN.md'] = docs
     install[install_root + 'LICENSE.FBInk'] = fbink / 'corresponding-source/FBInk-LICENSE'
     qr = BASE / 'third_party/qrcodegen'
     install[install_root + 'licenses/QR-Code-generator-MIT.txt'] = qr / 'LICENSE'
@@ -160,10 +176,18 @@ def main():
     source['LICENSE.FBInk'] = fbink / 'corresponding-source/FBInk-LICENSE'
     source['docs/kwriter-native-pw6.md'] = docs
     source['docs/pw6-checklist.md'] = ROOT / 'docs/pw6-checklist.md'
+    desktop = {'LICENSE.txt': ROOT / 'LICENSES/AGPL-3.0-only.txt'}
     for name in ('main.js', 'manifest.json', 'styles.css', 'README.md'):
-        install['Desktop/kwriter-keep/' + name] = ROOT / 'obsidian-plugin' / name
-    files = [archive(VERSION + '.zip', install)]
+        desktop['Desktop/kwriter-keep/' + name] = ROOT / 'obsidian-plugin' / name
+    desktop['Desktop/Power.html'] = ROOT / 'docs/Power.html'
+    source['docs/Power.html'] = ROOT / 'docs/Power.html'
+    for path in ('docs/START-HERE.zh-CN.md', 'docs/wordmark.svg', 'scripts/check-local.sh', 'CHANGELOG.md', '.gitignore'):
+        source[path] = ROOT / path
+    install['START-HERE.zh-CN.md'] = ROOT / 'docs/START-HERE.zh-CN.md'
+    install = {key:p for key,p in install.items() if not (p.parent == shared and (p.suffix == '.yaml' or p.name == 'source-manifest.json'))}
+    files = [archive('KWriter-0.3.35-Kindle.zip', install)]
     if not options.install_only:
+        files.append(archive('KWriter-0.3.35-Desktop.zip',desktop))
         files.append(archive(VERSION + '-source.zip', source))
     (DIST / (VERSION + '-SHA256SUMS.txt')).write_text(''.join(
         hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.name + '\n' for path in files))

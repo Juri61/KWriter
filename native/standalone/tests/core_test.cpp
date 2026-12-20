@@ -39,7 +39,14 @@ int main() {
     assert(!typeset.rows[0].paragraphEnd&&typeset.rows[1].paragraphEnd);
     assert(typeset.rows[2].indent==0&&typeset.rows[3].indent==17);
     auto orphan=layoutText("甲乙丙丁戊己",50,advance,{0,10,true,false});
-    assert(orphan.rows.size()==2&&orphan.rows.back().text=="戊己");
+    assert(orphan.rows.size()==2&&orphan.rows.back().text=="己");
+    auto readerOrphan=layoutText("甲乙丙丁戊己",50,advance,{0,10,true,true});
+    assert(readerOrphan.rows.size()==2&&readerOrphan.rows.back().text=="戊己");
+    const auto heading=layoutText("## 甲乙丙？丁",56,advance,prose);
+    const auto extended=layoutText("## 甲乙丙？丁戊己",56,advance,prose);
+    assert(heading.rows.front().text==extended.rows.front().text);
+    assert(!heading.rows.front().indent);
+    assert(layoutText("##标签",60,advance,prose).rows.front().indent>0);
     auto unit=layoutText("海拔12米以上",30,advance,{0,10,true,false});
     assert(unit.rows[0].text=="海拔"&&unit.rows[1].text.find("12米")==0);
     auto reader=layoutText("甲乙丙丁中ABC文字继续甲乙丙丁戊己庚辛壬癸甲乙丙丁戊己庚辛壬癸甲乙",340,advance,{20,10,true,true});

@@ -2,6 +2,10 @@
 
 Kindle HID Passthrough（简称 KHP）负责连接蓝牙键盘，KWriter 读取它传来的按键。已经能在 BTManager 连接键盘的读者可以直接安装 KWriter。
 
+## 先检查机型
+
+[上游兼容表](https://github.com/zampierilucas/kindle-hid-passthrough/blob/main/docs/compatibility.md) 已列出 Basic 2（558）、Basic 3（青春版）、Oasis 三代、Paperwhite 4 和 Scribe 2022 的测试结果。Paperwhite 4 固件 5.12.4（360278）缺少键盘所需的模块。Scribe 2024、2025 和 Colorsoft 的 KHP 兼容性仍待确认。请先在 BTManager 确认键盘能连接，再试 KWriter。KUAL 只能启动 KWriter，无法代替 KHP。
+
 ## 第一次安装
 
 1. 确认 Kindle 已越狱，且书库能运行 Scriptlet。先查阅你的机型、固件以及上游已知问题。 [KHP 兼容表](https://github.com/zampierilucas/kindle-hid-passthrough/blob/main/docs/compatibility.md)

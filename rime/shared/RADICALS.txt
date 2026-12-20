@@ -1,0 +1,5 @@
+Component lookup derived from Rime Ice radical_pinyin.dict.yaml (GPL-3.0-only, see LICENSE.rime-double-pinyin).
+https://github.com/iDvel/rime-ice/blob/main/radical_pinyin.dict.yaml
+Original attribution: https://github.com/mirtlecn/rime_radical_pinyin
+Converted to concatenated pinyin, filtered by KWriter readings, reordered and annotated.
+Source SHA256 298bb907aff1d17fdc34e097f35dcfd3547e8a28d2640fa2c87340ce7e2ce058

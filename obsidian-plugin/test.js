@@ -172,6 +172,35 @@ assert.equal(noteName('...'), 'KWriter import');
   await assert.rejects(Keep.testing.checkSession(base, async () => { throw new Error('offline'); }),
     /本地网络权限/);
   Platform.isIosApp = false;
+  const nested = Object.assign(new TFile(), {path:'甲/一.md',name:'一.md',extension:'md'});
+  assert.deepEqual(Keep.testing.collectNotes([nested,{children:[nested,{name:'附件.png'}]}]),[nested]);
+  const menuPlugin = new Keep(), handlers = {};
+  menuPlugin.app = {workspace:{on:(k,v)=>{handlers[k]=v;},getActiveFile:()=>null},
+                    vault:{read:async note=>note.path}};
+  menuPlugin.registerEvent=()=>{};
+  await menuPlugin.onload();
+  menuPlugin.session=base;menuPlugin.until=Date.now()+10000;
+  const posted=[];
+  requestImpl=async({url,body})=>{
+    if(url===base+'status')return {status:200,text:'test.md\n1\n20\n200\n0\n0\n100'};
+    posted.push(body);return {status:200,text:'ok'};
+  };
+  const menu={addItem:fn=>fn({setTitle(){return this},setIcon(){return this},onClick(cb){cb()}})};
+  handlers['files-menu'](menu,[nested,{children:[nested]}]);
+  await buttons.filter(b=>b.text==='发送所选').at(-1).click();
+  assert.deepEqual(posted,['甲/一.md\n甲/一.md']);
+  menuPlugin.onunload();
+  const received=new Map([['甲/一.md','old']]);
+  const vault={getAbstractFileByPath:p=>received.get(p),createFolder:async p=>received.set(p,true),
+               create:async(p,v)=>received.set(p,v)};
+  const packet=['甲/一.md','乙/一.md'].map(encodeURIComponent);
+  const getBatch=async({url})=>({status:200,text:url.endsWith('/batch')?['7',...packet].join('\n'):url.split('/').pop()});
+  assert.equal(await Keep.testing.importBatch({vault},base,()=>{},getBatch),2);
+  assert.equal(received.get('甲/一.md'),'old');
+  assert.equal(received.get('甲/一 2.md'),'0');
+  assert.equal(received.get('乙/一.md'),'1');
+  packet[1]=encodeURIComponent('../unsafe.md');
+  await assert.rejects(Keep.testing.importBatch({vault},base,()=>{},getBatch));
   const events = {};
   const linked = new Keep();
   linked.app = { vault: { on: (name, handler) => { events[name] = handler; } } };
@@ -195,7 +224,7 @@ assert.equal(noteName('...'), 'KWriter import');
     const details = await check();
     assert.equal(details.name, '原生文稿.md');
     assert.equal(details.receive,true);
-    assert.equal(details.remaining,20);
+    assert.equal(details.remaining,100);
     const send = text => Keep.testing.sendNote(process.env.KWRITER_NATIVE_TEST_URL, '回传.md', text, async options => {
       const reply = await fetch(options.url, { method: options.method, body: options.body, redirect: 'error' });
       return {status:reply.status, text:await reply.text()};
@@ -203,7 +232,7 @@ assert.equal(noteName('...'), 'KWriter import');
     assert.equal(await send('原文'), '回传.md');
     assert.equal(await send('原文'), '回传.md');
     assert.equal(await send('新版'.repeat(5000)), '回传 2.md');
-    assert.equal((await check()).remaining,18);
+    assert.equal((await check()).remaining,98);
     let revision;
     const imported = await importSnapshot(app, process.env.KWRITER_NATIVE_TEST_URL, '', async options => {
       const reply = await fetch(options.url, { method: options.method, redirect: 'error' });

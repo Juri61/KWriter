@@ -12,6 +12,7 @@
 namespace kwriter {
 using Measure = std::function<int(std::string_view)>; // One validated Unicode scalar.
 bool validUtf8(std::string_view text);
+std::size_t scalarSize(std::string_view text, std::size_t offset);
 std::uint32_t scalarValue(std::string_view scalar); // One validated UTF-8 scalar.
 struct WritingCounts { std::size_t words=0, characters=0, withPunctuation=0; };
 WritingCounts countWriting(std::string_view text);

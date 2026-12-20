@@ -1,4 +1,4 @@
-# KWriter Keep 0.3.2
+# KWriter Keep 0.3.3
 
 ## 与 Obsidian 互传
 
@@ -20,12 +20,16 @@
 
 ### Kindle → Obsidian
 
-点「取回文稿」，笔记会在当前库根目录创建并打开。同名加编号。Kindle 按 Esc 可继续写作，Obsidian 仍会拿到旧快照。需要更新时，在 Kindle 打开要分享的稿件，按 Ctrl+Shift+E 再按 **U**。同一个链接随即指向这篇稿件的最新快照，到期时间不变。
+点「取回文稿」在库根目录创建副本。同名另行编号。切换文稿后请再按 Ctrl+Shift+E，原地址会自动指向当前稿件，不必按 U。仅切换文稿会暂停单篇下载。同一篇后续修改仍需重新打开互传页或按 U。
+
+KWriter 0.3.26 和 KWriter Keep 0.3.3 支持批量互传。Kindle 互传页按 B 将当前稿件加入清单，Esc 返回后可换稿重复操作。按两次 F 用当前目录和子目录中的 Markdown 文件替换清单，包括当前目录下的收件箱，隐藏项和符号链接除外。按 C 清空。会话内持有链接的人可以读取清单。电脑点「取回清单」按文稿根目录保留层级，最多 100 篇共 8 MiB。批量取回为独立副本，如需关联回传对照，请单篇取回。
+
+可在互传窗口直接输入库内路径，多个用 | 分隔，再点「核对路径」。也可在 Obsidian 文件列表右键文件夹或多选的笔记，选择「发送到 Kindle」，核对路径后点「发送所选」。收件箱按库内路径保留子目录，跳过非 Markdown 文件。旧版 Kindle 只支持平铺接收，最多 20 篇。
 
 ### Obsidian → Kindle
 
 1. 在 Obsidian 打开要发回的 Markdown 笔记，再打开「与 Kindle 互传」。在 Kindle 互传页按字母 **I** 或点「允许接收」。
-2. 点「发送所选」。默认只发送当前篇，可以展开列表勾选同目录其他笔记。每篇最多 1 MiB，每次会话最多新增 20 篇。批量发送遇错会停在失败项，已送达内容保留。
+2. 点「发送所选」。默认只发送当前篇，可以展开列表勾选同目录其他笔记。每篇最多 1 MiB，每次会话最多新增 100 篇。批量发送遇错会停在失败项，已送达内容保留。
 3. 在 Kindle 互传页按字母 **O** 查看「收件箱」，也可通过 Ctrl+O 进入文稿根目录的收件箱。原稿仍在原位置。收件箱中同名同内容复用已有文件，同名不同内容另存为带编号的副本。
 4. 按 Ctrl+Shift+E 回到互传页。**I** 再按一次关闭接收，**Enter** 结束整个会话。Esc 只收起面板。
 
@@ -55,4 +59,4 @@ node obsidian-plugin/test.js
 python3 obsidian-plugin/package.py
 ```
 
-Tests use mocked Obsidian APIs and a temporary in-memory vault. Packaging creates only the local release zip under `dist/`. This plugin is AGPL-3.0-only.
+Tests use mocked Obsidian APIs and a temporary in-memory vault. Packaging creates only the local release zip under `dist/`. Source is AGPL-3.0-only, matching KWriter.

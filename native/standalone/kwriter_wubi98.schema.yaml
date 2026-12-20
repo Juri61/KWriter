@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+schema:
+  schema_id: kwriter_wubi98
+  name: "五笔98"
+  version: "1.0"
+switches:
+  - name: ascii_mode
+    reset: 0
+engine:
+  processors: [ascii_composer, speller, selector, navigator, express_editor]
+  segmentors: [ascii_segmentor, abc_segmentor, fallback_segmentor]
+  translators: [table_translator]
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyz
+translator:
+  dictionary: wubi98
+  prism: kwriter_wubi98
+  enable_user_dict: false
+  enable_sentence: false
+  enable_completion: true
+menu:
+  page_size: 5

@@ -6,6 +6,7 @@
 #include <poll.h>
 #include <string>
 #include <vector>
+#include <map>
 
 namespace kwriter {
 class LanExport {
@@ -20,6 +21,10 @@ public:
     void updateSnapshot(const std::string& text,const std::string& name){body_=text;setFilename(name);}
     void setFilename(const std::string& name);
     std::function<std::string(const std::string&)> inbox;
+    std::function<bool()> stale;
+    std::map<std::string,std::string> batch;
+    bool batchOnly=false;
+    unsigned generation=0;
     unsigned received=0;
     std::string revision;
     void stop();

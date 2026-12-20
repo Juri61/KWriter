@@ -10,7 +10,9 @@ struct Element {
     bool operator==(const Element& other)const;
 };
 using Scene=std::vector<Element>;
-std::vector<Rect> frameDamage(const Scene& before,const Scene& after,Rect screen);
+using ElementDamage=std::function<Rect(const Element&,const Element&)>;
+std::vector<Rect> frameDamage(const Scene& before,const Scene& after,Rect screen,const ElementDamage& modified);
+void closeDamage(std::vector<Rect>& dirty,const Scene& scene,Rect screen);
 bool intersects(Rect a,Rect b);
 bool joinableDamage(Rect a,Rect b);
 std::string svgPreview(const Scene&,int width,int height,int interfacePx,int bodyPx);

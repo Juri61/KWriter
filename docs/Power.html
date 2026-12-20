@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>KWriter · 耗电诊断</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:5vh 4vw;max-width:1380px;background:#f7f6f1;color:#202d29;font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+header,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+small{color:#216b59;font-weight:700;letter-spacing:.14em}h1{margin:0;font-size:32px}h2{font-size:19px;margin:1.5em 0 .4em}
+label,select{border-radius:6px;padding:9px 15px;cursor:pointer}label{background:#185a4d;color:white;position:relative}input{position:absolute;opacity:0;inset:0;width:100%;cursor:pointer}label:focus-within{outline:3px solid #cf982b}
+select{background:white;border:1px solid #becac5;font:inherit}p{color:#53665e;margin:.6em 0}#message{color:#904916}
+#summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));border-block:1px solid #cbcec5;margin-top:24px}
+#summary div{padding:14px 0;color:#566a61}b{display:block;color:#193f37;font-size:23px}
+.scroll{overflow:auto;max-height:62vh}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;background:white;font-size:14px}
+td,th{padding:10px;border-bottom:1px solid #e3e8e4}th{position:sticky;top:0;background:#e5ece6;color:#34594d}td:first-child,th:first-child{text-align:left}tr:hover{background:#f7f3e4}
+#bars{display:flex;align-items:end;height:135px;border-bottom:1px solid #98a8a1;gap:2px;margin:12px 0}#bars button{flex:1;background:#39816e;min-width:0;padding:0;border:0;cursor:pointer}#bars button:hover,#bars button:focus{background:#b37125}#axis{display:flex;justify-content:space-between;color:#5b6d67}
+aside{max-width:800px;border-left:3px solid #9eafa6;padding-left:18px;margin-top:30px}code{word-break:break-all}
+</style>
+<header><div><small>KWRITER　/　离线工具</small><h1>耗电诊断</h1></div><label>选择诊断 CSV<input type="file" id="file" accept=".csv"></label></header>
+<p>在 Kindle 上按 Ctrl+J，再按 D 开始记录。结束后回到总览按 D，退出 KWriter。从 <code>KWriterNative/state/</code> 选择 power- 开头的 CSV。数据仅在本页处理。</p>
+<p id="message" role="status"></p>
+<main hidden id="report">
+<section id="summary"></section>
+<div class="toolbar"><h2>分段对照</h2><select id="metric" aria-label="图表指标"></select></div>
+<div id="bars"></div><div id="axis"></div><p id="detail"></p>
+<div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+</main>
+<aside><h2>怎样定位耗电</h2>
+<p>CPU0 空闲态编号由设备内核定义。无线事件、中断和休眠相关唤醒是不同计数，不能相加。横线表示不可用，0 表示可观察计数没有增长。探测耗时包括新增指标的读取和格式化，不含写盘。</p>
+<p>先固定前光、无线连接和键盘，拔掉充电线。分别记录静置、英文输入和中文组词，尽量保持相同的时长与输入速度。中途不要休眠。</p>
+<p>比较静置时的应用 CPU 和主循环次数。若静置时应用 CPU 很低，整机依然掉电快，再对比相同设置下的 Kindle 书库静置。</p>
+<p>相近按键量下，对比输入法耗时、候选区刷新面积、滚动面积和保存耗时。面积用屏幕大小折算，局部多次刷新也会累加。候选和滚动区域可能重叠。</p>
+<p>应用 CPU 按单核计算，整机 CPU 按全部核心计算。各项耗时是经过时间，包含等待，不能直接换算成耗电。电量是整机读数，百分比可能延迟或跳变。短时波动不足以判断原因。原始电流、电压和电荷量取决于设备驱动，仅供同一设备对照。横线表示数据不可用。</p></aside>
+<script>
+const el=id=>document.getElementById(id), add=(parent,tag,text)=>{const x=document.createElement(tag);x.textContent=text;parent.append(x);return x};
+const fmt=n=>Number.isFinite(n)?Number(n.toFixed(2)).toString():'—';
+const stamp=ms=>Math.floor(ms/60000)+'分'+Math.floor(ms/1000%60)+'秒';
+const fields=[
+ ['应用 CPU %',r=>r.app_cpu_us/r.interval_ms/10],['整机 CPU %',r=>r.system_cpu_pct],
+ ['按键',r=>r.keys],['主循环',r=>r.poll_returns],['刷新次数',r=>r.refreshes],
+ ['刷新面积（屏）',r=>r.pixels/r.screen_area],['候选区（屏）',r=>r.candidate_pixels/r.screen_area],
+ ['滚动（屏）',r=>r.scroll_pixels/r.screen_area],['整刷',r=>r.clean],['输入法 ms',r=>r.ime_us/1000],
+ ['绘制 ms',r=>r.draw_us/1000],['正文保存',r=>r.saves],['保存 ms',r=>r.save_us/1000],['正文写入 KB',r=>r.saved_bytes/1000],
+ ['电量 %',r=>r.battery_pct],['原始电流',r=>r.current_now],['原始电压',r=>r.voltage_now],['原始电荷量',r=>r.charge_now]];
+const baseLength=fields.length;
+function metrics(rows,columns){
+ fields.length=baseLength;
+ if(columns.includes('refresh_policy')){
+  fields.push(['刷新档 0清晰 1自适应 2'+(columns.includes('wait_samples')?'极速':'续航'),r=>r.refresh_policy],['固定行 1开启',r=>r.fixed_row],
+   ['合并画面',r=>r.merged_frames],['候选打开',r=>r.panel_open],['候选更新',r=>r.panel_update],['候选关闭',r=>r.panel_close],
+   ['驱动 ms',r=>r.driver_us/1000],['提交等待 ms',r=>r.submission_wait_us/1000],['绘制扣除驱动 ms',r=>r.paint_us/1000],
+   ['按键处理 P50 ms',r=>r.key_p50_us/1000],['按键处理 P95 ms',r=>r.key_p95_us/1000],['按键处理最大 ms',r=>r.key_max_us/1000],
+   ['净耗 mAh/千键',r=>r.net_uah_per_1000_keys/1000]);
+  for(const mode of ['gc16','gl16','flash','du','auto']){
+   fields.push([mode.toUpperCase()+' 次',r=>r[mode+'_count']],[mode.toUpperCase()+' 面积（屏）',r=>r[mode+'_pixels']/r.screen_area]);
+  }
+ }
+ if(columns.includes('modifier_reordered')){
+  fields.push(['同报告修饰键后到',r=>r.modifier_reordered],['斜杠键',r=>r.slash_keys],['识别问号',r=>r.question_decoded],
+   ['识别 Delete',r=>r.delete_decoded],['识别退格',r=>r.backspace_decoded],['小键盘小数点',r=>r.keypad_decimal],['带 Ctrl 或 Alt',r=>r.modified_special]);
+ }
+ if(columns.includes('wait_samples')){
+  for(const [key,name] of [['interval','按键间隔'],['queue','按键排队'],['key_to_request','按键至刷新请求'],['wait','提交等待']]){
+   fields.push([name+' 样本',r=>r[key+'_samples']]);
+   for(const p of ['p50','p95','max'])fields.push([name+' '+p.toUpperCase()+' ms',r=>r[key+'_'+p+'_us']/1000]);
+  }
+  fields.push(['等待超 100 ms',r=>r.wait_over_100ms],['等待超 200 ms',r=>r.wait_over_200ms],
+   ['延后等待',r=>r.deferred_waits],['等待失败',r=>r.wait_errors],['波形回退',r=>r.wave_fallbacks],
+   ['空闲清理次数',r=>r.idle_count],['空闲清理（屏）',r=>r.idle_pixels/r.screen_area],
+   ['候选局刷次数',r=>r.panel_partial_count],['局刷占整框 %',r=>100*r.panel_partial_pixels/r.panel_full_equivalent_pixels],
+   ['快打清理次数',r=>r.panel_settles]);
+  for(const wave of ['auto','du','gc16','flash','gl16'])
+   fields.push([wave.toUpperCase()+' 驱动 ms',r=>r[wave+'_driver_us']/1000],[wave.toUpperCase()+' 成功次数',r=>r[wave+'_accepted']]);
+ }
+ if(columns.includes('probe_us')){
+  fields.push(['CPU0 MHz',r=>r.cpu0_khz/1000],['CPU0 平均 MHz',r=>r.cpu0_avg_khz/1000]);
+  const states=new Set();
+  for(const r of rows){
+   r.idle={};
+   for(const entry of r.cpu0_idle_state_us_entries.split(';')){
+    const [id,time,count]=entry.split(':');
+    if(!/^\d{1,2}$/.test(id)||+id>=16)continue;
+    states.add(id);
+    r.idle[id]=[time?Number(time)/(10*r.interval_ms):NaN,count?Number(count):NaN];
+   }
+  }
+  for(const id of [...states].sort((a,b)=>a-b)){
+   fields.push(['CPU0 空闲态 '+id+' %',r=>r.idle[id]?.[0]],['空闲态 '+id+' 次',r=>r.idle[id]?.[1]]);
+  }
+  for(const [key,label] of [['wifi','Wi-Fi'],['bt','蓝牙']]){
+   fields.push([label+' 事件',r=>r[key+'_events']],[label+' 唤醒',r=>r[key+'_wakeup_count']],[label+' 中断',r=>r[key+'_irqs']]);
+  }
+  fields.push(['Wi-Fi 接收 KiB',r=>r.wifi_rx_bytes/1024],['Wi-Fi 发送 KiB',r=>r.wifi_tx_bytes/1024],['探测 ms',r=>r.probe_us/1000]);
+ }
+ el('metric').replaceChildren();el('head').replaceChildren();
+ fields.forEach(([label],i)=>add(el('metric'),'option',label).value=i);
+ for(const label of ['结束时间','区间秒数',...fields.map(f=>f[0])])add(el('head'),'th',label);
+}
+function render(text){
+ const [h,...data]=text.trim().split(/\r?\n/),columns=h.split(',');
+ if(!h.startsWith('event,elapsed_ms,interval_ms,battery_pct,')||!columns.includes('app_cpu_us')||!columns.includes('screen_area'))throw Error();
+ const rows=data.map(line=>{
+  const vals=line.split(',');if(vals.length!==columns.length)throw Error();
+  return Object.fromEntries(columns.map((k,i)=>[k,k==='event'||k==='status'||k==='cpu0_idle_state_us_entries'?vals[i]:vals[i]===''?NaN:Number(vals[i])]));
+ });
+ if(rows.length<2||rows[0].event!=='start'||rows.some(r=>!(r.interval_ms>=0&&r.screen_area>0&&r.elapsed_ms>=0)))throw Error();
+ const first=rows.shift(),last=rows[rows.length-1],sum=k=>rows.reduce((s,r)=>s+r[k],0);
+ metrics(rows,columns);
+ const delta=first.battery_pct-last.battery_pct;
+ const warnings=[];
+ if(last.event!=='stop')warnings.push('记录没有正常结束，仅显示已写入的区间。');
+ if([first,...rows].some(r=>r.status==='Charging')||delta<0)warnings.push('发现充电或电量回升，请勿用这段记录估算放电速度。');
+ if(last.elapsed_ms<600000)warnings.push('记录不足 10 分钟，建议延长对照测试。');
+ el('message').textContent=warnings.join(' ');
+ el('summary').replaceChildren();
+ for(const [k,v] of [['记录时长',stamp(last.elapsed_ms)],['电量变化',fmt(first.battery_pct)+'% → '+fmt(last.battery_pct)+'%'],['平均应用 CPU',fmt(sum('app_cpu_us')/sum('interval_ms')/10)+'%'],['刷新面积',fmt(sum('pixels')/first.screen_area)+' 屏'],['正文保存',fmt(sum('saves'))+' 次']])add(add(el('summary'),'div',k),'b',v);
+ if(columns.includes('refresh_policy')){
+  const unique=(key,labels)=>[...new Set([first,...rows].map(r=>labels[r[key]]??'未知'))].join(' / ');
+  add(add(el('summary'),'div','刷新策略'),'b',unique('refresh_policy',['清晰优先','自适应',columns.includes('wait_samples')?'极速实验':'续航优先']));
+  add(add(el('summary'),'div','候选位置'),'b',unique('fixed_row',['跟随光标','固定行']));
+  const charge=first.charge_now-last.charge_now;
+  if(Number.isFinite(charge)&&sum('keys')>0&&![first,...rows].some(r=>r.status==='Charging')){
+   add(add(el('summary'),'div','整轮净耗 / 千键'),'b',fmt(charge/sum('keys'))+' mAh');
+  }
+ }
+ el('body').replaceChildren();
+ const trs=rows.map(r=>{const tr=add(el('body'),'tr','');for(const v of [stamp(r.elapsed_ms),fmt(r.interval_ms/1000),...fields.map(f=>fmt(f[1](r)))])add(tr,'td',v);return tr});
+ function draw(){
+  const [label,get]=fields[el('metric').value],values=rows.map(get),max=values.reduce((m,v)=>Number.isFinite(v)?Math.max(m,v):m,0);
+  el('bars').replaceChildren();el('axis').replaceChildren();
+  for(const t of ['开始','最高 '+(values.some(Number.isFinite)?fmt(max):'—'),stamp(last.elapsed_ms)])add(el('axis'),'span',t);
+  el('detail').textContent='每根柱代表一个记录区间，点击查看对应行。末段可能不足一分钟。';
+  values.forEach((v,i)=>{const b=add(el('bars'),'button','');b.style.height=(Number.isFinite(v)&&max?Math.max(1,v/max*100):1)+'%';
+    b.title=stamp(rows[i].elapsed_ms)+' · '+label+'　'+fmt(v);b.setAttribute('aria-label',b.title);
+    b.onfocus=b.onmouseenter=()=>el('detail').textContent=b.title;
+    b.onclick=()=>{trs.forEach(t=>t.style.background='');trs[i].style.background='#faedcc';trs[i].scrollIntoView({block:'nearest'})};
+  });
+ }
+ el('metric').onchange=draw;draw();el('report').hidden=false;
+}
+el('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ el('report').hidden=true;
+ try{if(f.size>5000000)throw Error();render(await f.text())}
+ catch{el('message').textContent='无法读取，请选择包含至少一个完整区间的 KWriter 诊断 CSV（5 MB 以内）。'}
+};
+</script></html>

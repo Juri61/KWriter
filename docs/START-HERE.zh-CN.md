@@ -1,0 +1,53 @@
+# KWriter Native 0.3.35 · Kindle 中文写作工具
+
+把一把实体键盘接到 Kindle 上，离线写日记、整理读书笔记或起草小说。KWriter 是独立运行的开源编辑器，能编辑 Markdown 和纯文本，支持中文输入、只读预览、文稿管理和写作统计。想在电脑上继续写，可以用配套的 KWriter Keep 与 Obsidian 手动互传。
+
+这是兼容预览版。此次固定候选栏去掉左右和底部边框，只留一条浅灰上边线。跟随光标仍有外框。默认自适应刷新、跟随光标。
+
+## 先确认设备和键盘
+
+1. 在「设置 → 设备选项 → 设备信息」查看型号和固件。需要已有越狱环境，可运行书库 Scriptlet 或 KUAL。原厂系统直接复制文件无法启动。本包不含越狱工具，也无需通过 KOReader 启动。
+2. 程序适配范围包括基础款 558（2016）、青春版（2019）、2022 和 2024，Paperwhite 4、5、5 SE、6，Oasis 一至三代和 Scribe 2022、2024、2025、Colorsoft。部分机型尚待实测，Scribe 不支持手写。显示适配和键盘兼容需分别核对。
+3. 使用蓝牙键盘需另装 Kindle HID Passthrough（KHP）。先查看 [KHP 兼容表](https://github.com/zampierilucas/kindle-hid-passthrough/blob/main/docs/compatibility.md)，按安装包的 KHP.zh-CN.md 配置，在 BTManager 确认能连接。KHP 可能影响蓝牙音频，请先了解恢复步骤。已有可用键盘连接可跳过安装。
+
+## 用 USB 安装或升级
+
+1. 退出 KWriter 和 KOReader。升级前，把 Kindle 根目录下的 `KWriterNative/` 连同隐藏文件备份到电脑。自定义字体和设置如放在扩展目录，也请备份。
+2. 在电脑解压 `KWriter-0.3.35-Kindle.zip`（在 GitHub Releases 或离线分享包的 release 目录获取）。如果已看到 extensions 和 documents，直接进行下一步。
+3. 通过 USB 连接 Kindle。将以下两项复制到 Kindle 根目录下的对应位置，合并同名目录，保留其他插件、书籍和设置。请勿整目录替换或多套一层文件夹。
+
+| 安装包中的项目 | Kindle 存储中的最终位置 |
+| --- | --- |
+| 程序目录，含 kindlepw2 和 rime | `extensions/kwriter-native/` |
+| 书库启动脚本 | `documents/KWriter Native.sh` |
+
+4. 如需互传或分析耗电，另取 KWriter-0.3.35-Desktop.zip，解压后留在电脑。安全弹出 Kindle 并拔线，确认键盘已连接。在书库点 **KWriter Native**，或选 **KUAL → KWriter Native → Open experimental editor**。
+5. 编辑时会临时暂停原厂界面。先按 Ctrl+N，新建「试写.md」，输入几行，按 Ctrl+S 保存，再按 Ctrl+Q 保存并退出。重新打开确认内容完整，再写正式稿。退出后再连接 USB。
+
+## 写作与改稿
+
+| 场景 | 操作 |
+| --- | --- |
+| 专注写一段 | Ctrl+Shift+F 隐藏信息栏，Ctrl+L 淡化其他行，Ctrl+T 开关打字机滚动 |
+| 调整段落 | Alt+↑ 或 Alt+↓ 与相邻段落交换位置 |
+| 收集素材 | Ctrl+Shift+C 收下选区或当前段，Ctrl+Shift+M 打开卡片库，回车插入 |
+| 跳到章节 | Ctrl+Shift+O 打开标题大纲，Ctrl+K 添加书签，Ctrl+Shift+K 选书签 |
+| 修订 | Ctrl+F 查找，Ctrl+H 替换。历史版本预览中按 V 对照当前稿 |
+| 合稿 | 在文稿工具打开「章节顺序与合稿」，调整顺序后按 E 合稿，原章节保留 |
+
+## 第一次写作
+
+- **文稿**放在 Kindle 根目录下的 `KWriterNative/documents/`，与书库的 documents 不同。可通过 USB 放入 UTF-8 的 .md 或 .txt。每篇上限 1 MiB，长篇建议分章。
+- **输入**按 Ctrl+空格切换中英文。Ctrl+Shift+空格依次切换全拼、搜狗双拼、小鹤双拼、自然码双拼、五笔 86、五笔 98。全拼输入 zhaopian，按空格选「照片」。数字 1–5 选词，- 和 = 翻页，Esc 取消。全拼或双拼无待选拼写时，按 Shift+U 再打 liyu 查「翊」。
+- **显示**按 Ctrl+P → 显示与输入，找到刷新策略和候选位置，按 Enter 切换。可尝试「极速实验」配固定行，或选自适应、清晰优先。屏幕效果取决于设备，Ctrl+R 清屏。Ctrl+B 查看只读预览，Ctrl+/ 查看帮助。
+- **整理**按 Ctrl+O 查看列表，S 切换名称或修改时间排序。B 进入多选，空格勾选，M 移动，选好目录后按空格确认。Delete 删除需先按 Enter 再按 Y，Esc 取消。可从文稿管理的废纸篓恢复。选择文件夹会包含子项。
+- **统计**按 Ctrl+J 看写作总览，G 设目标。D 开始或停止耗电诊断。退出后可在电脑上用 Desktop/Power.html 打开 KWriterNative/state 下的 power CSV。记录反映整机耗电。
+- **互传（可选）**退出 Obsidian，把 Desktop/kwriter-keep 整个目录放进笔记库的 .obsidian/plugins/，重开后在第三方插件中启用。两端连同一可信 Wi-Fi。单篇在编辑器按 Ctrl+Shift+E，多篇在列表按 B 勾选后按 E。将完整地址粘贴到 Obsidian 的「与 Kindle 互传」，检查连接后取回单篇或清单。清单最多 100 篇共 8 MiB。每次传送都是独立副本。HTTP 未加密，勿公开地址或二维码，结束后在互传页按 Enter 停止共享。
+
+## 排查与恢复
+
+找不到入口时请检查书库筛选、脚本支持和路径。无法启动时先看扩展目录的 session.log。多把键盘同时连接时，按 keyboards.txt 的记录在 keyboard.txt 指定设备。KUAL 的 Check device and display 可检查显示环境。原厂界面无响应时可重启设备。遇到恢复提示，优先按 C 另存恢复副本，核对后再处理原文。分享日志前请检查并遮盖私人信息。
+
+## 源码与许可
+
+开源分享包内含 native、obsidian-plugin、rime、scripts 和对应依赖源码。构建步骤见 docs/BUILD.md，完整操作说明见 docs/kwriter-native-pw6.md。编辑器采用 GPL-3.0-or-later，Rime 桥接和 Obsidian 插件采用 AGPL-3.0-only。词库与其他组件各自保留原许可，见 THIRD_PARTY.md 和随包声明。转发时请一并保留对应源码和许可。

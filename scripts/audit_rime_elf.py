@@ -4,12 +4,16 @@ import json
 import struct
 from pathlib import Path
 
-def audit(path):
+def audit(path,legacy=False):
     p=Path(path);data=p.read_bytes()
     assert data[:7]==b'\x7fELF\x01\x01\x01', 'requires ELF32 little endian'
     h=struct.unpack_from('<HHIIIIIHHHHHH',data,16)
     kind,machine,_,_,phoff,shoff,flags,_,phsize,phnum,shsize,shnum,shstr=h
-    assert machine==40 and flags&0x400 and not flags&0x200,'requires ARM hard-float'
+    assert machine==40 and flags&0x600==(0x200 if legacy else 0x400),'wrong ARM float ABI'
+    loader='ld-linux.so.3' if legacy else 'ld-linux-armhf.so.3'
+    if p.name in ('kwriter-native','kwrime-tool'):
+        headers=[struct.unpack_from('<8I',data,phoff+i*phsize) for i in range(phnum)]
+        assert [string for string in (data[h[1]:h[1]+h[4]].rstrip(b'\0').decode() for h in headers if h[0]==3)]==['/lib/'+loader]
     sections=[struct.unpack_from('<IIIIIIIIII',data,shoff+i*shsize)for i in range(shnum)]
     def section(s):return data[s[4]:s[4]+s[5]]
     def string(blob,offset):return blob[offset:blob.index(b'\0',offset)].decode()
@@ -37,18 +41,18 @@ def audit(path):
                 versions.append(string(strings,name));a+=anext
             if not nxt:break
             off+=nxt
-    allowed={'libc.so.6','libm.so.6','libdl.so.2','libpthread.so.0','librt.so.1','ld-linux-armhf.so.3','libkwriter_rime.so','libkwriter_fbink.so'}
+    allowed={'libc.so.6','libm.so.6','libdl.so.2','libpthread.so.0','librt.so.1',loader,'libkwriter_rime.so','libkwriter_fbink.so'}
     assert set(needed)<=allowed,needed
-    assert all(v.startswith('GLIBC_')and tuple(map(int,v[6:].split('.')))<=(2,20)for v in versions),versions
+    assert all(v.startswith('GLIBC_')and tuple(map(int,v[6:].split('.')))<=((2,12) if legacy else (2,20))for v in versions),versions
     assert b'/Users/'not in data,'local home path embedded in binary'
     if p.suffix=='.so':
         assert exports and all(n.startswith('kwrime_')for n in exports),exports
         assert not rpaths,rpaths
     if p.name in ('kwrime-tool','kwriter-native'):assert rpaths==['$ORIGIN'],rpaths
-    return {'file':p.name,'elf':'ELF32 little-endian ARM EABI5 hard-float','flags':hex(flags),
+    return {'file':p.name,'elf':'ELF32 little-endian ARM EABI5 '+('soft-float' if legacy else 'hard-float'),'flags':hex(flags),
             'needed':needed,'required_versions':sorted(set(versions)),
             'rpaths':rpaths,'exports':exports,'bytes':len(data),'execution_verified':False}
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('files',nargs='+');a=p.parse_args()
-    print(json.dumps([audit(path)for path in a.files],indent=2))
+    p=argparse.ArgumentParser();p.add_argument('files',nargs='+');p.add_argument('--legacy',action='store_true');a=p.parse_args()
+    print(json.dumps([audit(path,a.legacy)for path in a.files],indent=2))

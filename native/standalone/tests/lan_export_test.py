@@ -93,3 +93,74 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-lan-') as tmp:
             if editor.poll() is None:
                 editor.kill()
 print('Native editor LAN snapshot remains fixed after edits, imports via KWriter Keep, and closes on exit')
+
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    doc=root/'a.md'
+    doc.write_text('first')
+    (root/'sub').mkdir()
+    (root/'sub/a.md').write_text('nested')
+    (root/'.private.md').write_text('hidden')
+    (root/'link.md').symlink_to(doc)
+    with subprocess.Popen([str(host),'--headless','--file',str(doc),'--replay','-',
+                           '--rime-shared',str(shared),'--rime-user',str(root/'.rime')],
+                          stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as editor:
+        def step(events):
+            time.sleep(.53)
+            keys(events+'\nWait 500\n')
+            time.sleep(.22)
+        try:
+            keys('Ctrl+Shift+e\nb\nWait 500\n')
+            url=urlsplit(editor.stdout.readline().strip())
+            assert fetch('GET',url.path+'document.md')[2]==b'first'
+            time.sleep(.05)
+            step('Escape\nCtrl+n\nb\nEnter\nCtrl+Space\nX')
+            assert fetch('GET',url.path+'document.md')[0]==409
+            step('Ctrl+Shift+e\nb')
+            assert fetch('GET',url.path+'document.md')[2]==b'X'
+            old=fetch('GET',url.path+'batch')[2].splitlines()
+            assert old[1:]==[b'a.md',b'b.md'],old
+            step('Escape\nCtrl+n\nc\nEnter\nY\nCtrl+Shift+e\nb')
+            assert fetch('GET',url.path+'document.md')[2]==b'Y'
+            assert fetch('GET',url.path+'batch/'+old[0].decode()+'/0')[0]==404
+            step('f\nf\ni')
+            manifest=fetch('GET',url.path+'batch')[2].splitlines()
+            assert manifest[1:]==[b'a.md',b'b.md',b'c.md',b'sub%2Fa.md'],manifest
+            assert [fetch('GET',url.path+'batch/'+manifest[0].decode()+'/'+str(i))[2] for i in range(4)]==[b'first',b'X',b'Y',b'nested']
+            assert fetch('POST',url.path+'inbox',b'dir/sub/a.md\nnew')[0]==200
+            assert (root/'收件箱/dir/sub/a.md').read_text()=='new'
+            assert fetch('POST',url.path+'inbox',b'dir/../bad.md\nbad')[0]==400
+            step('c')
+            assert len(fetch('GET',url.path+'batch')[2].splitlines())==1
+            keys('Enter\nCtrl+q\n')
+            editor.stdin.close()
+            assert editor.wait(timeout=3)==0
+        finally:
+            if editor.poll() is None:editor.kill()
+print('Three successive documents, stale protection, folder snapshots and nested inbox PASS')
+
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    (root/'sub').mkdir()
+    (root/'sub/one.md').write_text('one')
+    (root/'sub/two.md').write_text('two')
+    (root/'sub/.hidden.md').write_text('hidden')
+    (root/'a.md').write_text('a')
+    (root/'private.md').write_text('private')
+    with subprocess.Popen([str(host),'--headless','--file',str(root/'private.md'),'--replay','-',
+                           '--rime-shared',str(shared),'--rime-user',str(root/'.rime')],
+                          stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as editor:
+        try:
+            keys('Ctrl+o\nb\nUp\nSpace\nUp\nSpace\nRight\nDown\nEnter\ne\nWait 1600\n')
+            assert select.select([editor.stdout],[],[],5)[0]
+            url=urlsplit(editor.stdout.readline().strip())
+            assert fetch('GET',url.path+'document.md')[0]==404
+            manifest=fetch('GET',url.path+'batch')[2].splitlines()
+            assert manifest[1:]==[b'a.md',b'sub%2Fone.md',b'sub%2Ftwo.md'],manifest
+            assert [fetch('GET',url.path+'batch/'+manifest[0].decode()+'/'+str(i))[2] for i in range(3)]==[b'a',b'one',b'two']
+            keys('Enter\nCtrl+q\n')
+            editor.stdin.close()
+            assert editor.wait(timeout=4)==0
+        finally:
+            if editor.poll() is None:editor.kill()
+print('Library mixed pick, nested deduplication and private editor isolation PASS')

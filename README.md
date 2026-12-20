@@ -1,34 +1,47 @@
-# KWriter
+<p align="center"><img src="docs/wordmark.svg" alt="KWriter · Kindle 中文写作工具" width="760"></p>
 
-KWriter 是一个在 Kindle 上搭配实体键盘使用的 Markdown 写作应用。支持离线中文输入、文稿管理、阅读预览和写作统计。文稿存为普通文件，可通过 USB 复制到电脑。
+# 在 Kindle 上写完一篇长文
 
-**当前版本为 0.3.11 兼容预览。** 目标机型为 Paperwhite 6（2024）、Paperwhite 5／5 Signature Edition（2021）及基础款 Kindle 2022、2024。新增三类机型已通过桌面检查，键盘、触控、墨水屏和休眠仍待逐台真机验证。
+接上实体键盘，在墨水屏上离线写作。KWriter 可以把随手记下的一段话收进素材卡，按章节写初稿，再把排好顺序的章节合成一份 Markdown。文稿保存在 Kindle 本地，也可以传到 Obsidian 继续修改。
+
+[Releases](https://github.com/Juri61/KWriter/releases) · **0.3.35 兼容预览** · [安装与首次试写](docs/START-HERE.zh-CN.md) · [键盘配置](docs/KHP.md) · [完整手册](docs/kwriter-native-pw6.md) · [更新记录](CHANGELOG.md)
+
+> 需要已越狱的 Kindle、Scriptlet 或 KUAL，以及可用的实体键盘。蓝牙键盘需另装 KHP。升级前请备份 `KWriterNative/`，包括隐藏文件。
+
+## 从一段摘记到一份合稿
+
+| 想做什么 | 在写作页怎么做 |
+| --- | --- |
+| 专注写当前行 | `Ctrl+T` 开启打字机滚动，`Ctrl+L` 淡化其他行，`Ctrl+Shift+F` 隐藏上下栏。 |
+| 留住一段素材 | `Ctrl+Shift+C` 保存选区或当前段。换一篇稿后用 `Ctrl+Shift+M` 打开卡片库，回车插入。 |
+| 调整段落顺序 | 光标放在段内，按 `Alt+↑` 或 `Alt+↓` 移动整段。用 `Ctrl+B` 只读预览。 |
+| 回到前文 | `Ctrl+Shift+O` 打开标题大纲。用 `Ctrl+K` 加书签，`Ctrl+Shift+K` 找回标记。 |
+| 修订和合稿 | 在历史版本预览中按 `V` 对照当前稿。在「章节顺序与合稿」里调整章序，按 `E` 另存合稿，保留原章节。 |
+| 回顾进度 | `Ctrl+J` 查看新增字数和写作时长，按 `G` 设定每日目标。 |
+
+### 中文输入与墨水屏
+
+`Ctrl+空格` 切换中英文，`Ctrl+Shift+空格` 轮换全拼、搜狗双拼、小鹤双拼、自然码双拼、五笔 86 和五笔 98。全拼和双拼下，清空拼写后按 `Shift+U`，输入 `liyu` 查「翊」。
+
+默认使用自适应刷新，候选框跟随光标。常在段落中间改字，可以在 **Ctrl+P → 显示与输入** 试试固定候选栏。它停在页底，只留一条上边线。另有清晰优先和极速实验两档可选。
 
 ## 安装
 
-你需要一台已越狱的 Kindle、一把蓝牙实体键盘、一根可传输数据的 USB 线。Kindle 须能在书库运行脚本（Scriptlet）。先在「设置 → 设备选项 → 设备信息」查看型号和固件，按已有越狱环境的说明确认脚本入口。 [KindleModding 的应用安装说明](https://kindlemodding.org/jailbreaking/whats-next/installing-homebrew.html)
+1. 查看[键盘和固件说明](docs/KHP.md)，先在 BTManager 中确认蓝牙键盘能连接。部分机型仍待真机验证，详见[适配范围](docs/START-HERE.zh-CN.md)。
+2. 在仓库的 **Releases** 中选择已发布版本的 `KWriter-版本号-Kindle.zip`。如尚无安装包，可[从源码构建](docs/BUILD.md)。GitHub 的 Source code 压缩包用于开发。
+3. 退出写作程序，连接 USB，把安装包中的 `extensions/` 和 `documents/` 合并到 Kindle 根目录。保留其他插件、书籍和 `kindlepw2/` 子目录。
+4. 安全弹出并拔线，从书库打开 **KWriter Native**，或从 KUAL 启动。按 `Ctrl+N` 新建，`Ctrl+S` 保存，`Ctrl+Q` 退出。重新打开确认试稿已保存。
 
-1. [安装 Kindle HID Passthrough 并连接键盘](docs/KHP.md)。已经装好且键盘能连接的读者可直接进入下一步。
-2. [下载安装包](release/KWriter-Native-0.3.11-mtk-preview.zip)，在电脑上解压。通过 USB 连接 Kindle，把包内的 `documents` 和 `extensions` 文件夹合并复制到 Kindle 顶层。若系统询问如何处理同名文件夹，请选择合并或保留原有内容。
-3. 安全弹出 Kindle 并拔掉 USB。退出正在运行的 KOReader，在 Kindle 书库点 **KWriter Native**，再按 `Ctrl+N` 新建文稿。
+文稿在 `KWriterNative/documents/`，支持 UTF-8 的 `.md` 和 `.txt`。单篇及合稿上限为 1 MiB。按 `Ctrl+/` 查看机内帮助。
 
-复制完成后，书库入口应位于 `documents/KWriter Native.sh`，程序目录应为 `extensions/kwriter-native/`。升级前先退出应用并备份 Kindle 顶层的 `KWriterNative/`，其中包含个人文稿和设置。
+## 在电脑上继续写
 
-## 开始写作
+可选的 Desktop 包包含 [KWriter Keep](obsidian-plugin/README.md) 和耗电日志查看器。两端接入同一可信 Wi-Fi，单篇按 `Ctrl+Shift+E`，多篇在文稿列表按 `B` 勾选后按 `E`。传送的是副本，两边的修改需手动回传。局域网 HTTP 未加密，请勿公开会话地址或二维码。
 
-| 操作 | 按键 |
-| --- | --- |
-| 新建文稿 / 打开文稿列表 | `Ctrl+N` / `Ctrl+O` |
-| 中英文切换 / 切换中文输入方案 | `Ctrl+空格` / `Ctrl+Shift+空格` |
-| 菜单 / 阅读预览 | `Ctrl+P` / `Ctrl+B` |
-| 保存 / 保存退出 | `Ctrl+S` / `Ctrl+Q` |
+## 开发与反馈
 
-文稿位于 `KWriterNative/documents/`。首次使用可以新建一篇测试文稿，写几行，保存退出后重新打开核对。
+[构建](docs/BUILD.md) · [真机检查清单](docs/pw6-checklist.md) · [组件许可](THIRD_PARTY.md)
 
-## 常见问题
+反馈问题时请附上机型、固件、版本、键盘、输入方案和复现步骤。请先遮盖文稿、设备序列号、网络地址和二维码。
 
-- **书库里找不到入口**：核对脚本的目录和扩展名，再确认 Kindle 能运行 Scriptlet。已有可用 KUAL 入口的设备也可从 **KWriter Native → Open experimental editor** 启动。
-- **打开后没有进入写作页**：先在 BTManager 确认键盘显示已连接，再查看 `extensions/kwriter-native/session.log`。通过 KUAL 的 **Check device and display** 可生成设备检查报告。
-- **需要导入和导出文稿**：可直接通过 USB 复制 Markdown。可选的 Obsidian 插件随包提供，见 [互传说明](obsidian-plugin/README.md)。
-
-[完整使用手册](docs/kwriter-native-pw6.md) · [真机测试清单](docs/pw6-checklist.md) · [源码构建](docs/BUILD.md) · [许可证与第三方声明](THIRD_PARTY.md)
+原生编辑器采用 [GPL-3.0-or-later](LICENSE)，Rime 桥接和 Obsidian 插件采用 [AGPL-3.0-only](LICENSES/AGPL-3.0-only.txt)。词库及其他依赖见[第三方声明](THIRD_PARTY.md)。

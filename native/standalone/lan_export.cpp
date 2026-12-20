@@ -139,6 +139,7 @@ void LanExport::stop(){
         if(!rule(firewall_,"-D")&&!firewallUnavailable_)std::cerr<<"LAN rule cleanup deferred to expiration\n";
         firewall_.clear();
     }
+    batchOnly=false;batch.clear();stale={};generation=0;
     revision.clear();received=0;inbox={};body_.clear();url_.clear();prefix_.clear();filename_.clear();
 }
 void LanExport::appendPoll(std::vector<pollfd>& fds)const{
@@ -236,7 +237,7 @@ void LanExport::readClient(){
             for(size_t i=start;i<line.size();++i){
                 if(line[i]<'0'||line[i]>'9')return reject();
                 length=10*length+size_t(line[i]-'0');
-                if(length>1024*1024+224)return reject();
+                if(length>1024*1024+1025)return reject();
             }
         }
         if(!seen||!length||request_.size()>headers+4+length)return reject();
@@ -247,11 +248,30 @@ void LanExport::readClient(){
         return;
     }
     if(row.substr(0,space)!="GET"){respond(405,"Method Not Allowed","text/plain","Method not allowed.\n");return;}
-    if(target==prefix_+"document.md")respond(200,"OK","text/markdown; charset=utf-8",body_,true);
+    if(target==prefix_+"batch"){
+        std::string manifest=std::to_string(generation);
+        for(const auto& item:batch)manifest+="\n"+urlEncode(item.first);
+        respond(200,"OK","text/plain; charset=utf-8",manifest);
+        return;
+    }
+    const auto base=prefix_+"batch/"+std::to_string(generation)+"/";
+    if(target.substr(0,base.size())==base){
+        size_t i=0;
+        for(const auto& item:batch){
+            if(target==base+std::to_string(i++)){
+                respond(200,"OK","text/markdown; charset=utf-8",item.second);
+                return;
+            }
+        }
+    }
+    if(target==prefix_+"document.md"&&batchOnly)respond(404,"Not Found","text/plain","Use batch import.");
+    else if(target==prefix_+"document.md"&&stale&&stale())
+        respond(409,"Conflict","text/plain","Reopen transfer on Kindle.");
+    else if(target==prefix_+"document.md")respond(200,"OK","text/markdown; charset=utf-8",body_,true);
     else if(target==prefix_+"status"){
         auto seconds=std::chrono::ceil<std::chrono::seconds>(expires_-Clock::now()).count();
         respond(200,"OK","text/plain; charset=utf-8",filename_+"\n"+(inbox?"1":"0")+"\n"+
-            std::to_string(20-received)+"\n"+std::to_string(seconds));
+            std::to_string(received>=20?0:20-received)+"\n"+std::to_string(seconds)+"\n"+(stale&&stale()?"1":"0")+"\n"+std::to_string(batch.size())+"\n"+std::to_string(100-received));
     }
     else if(target==prefix_)
         respond(200,"OK","text/html; charset=utf-8","<!doctype html><meta charset=utf-8><meta name=viewport content=width=device-width><title>KWriter</title>"

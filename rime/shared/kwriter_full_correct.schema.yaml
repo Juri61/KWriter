@@ -1,0 +1,32 @@
+schema:
+  schema_id: kwriter_full_correct
+  name: KindleWriter full
+  version: "1.0"
+switches:
+  - name: ascii_mode
+    reset: 0
+  - name: ascii_punct
+    reset: 1
+engine:
+  processors: [ascii_composer, speller, selector, navigator, express_editor]
+  segmentors: [ascii_segmentor, abc_segmentor, fallback_segmentor]
+  translators: [script_translator]
+navigator:
+  bindings:
+    Left: left_by_syllable_no_loop
+    Right: right_by_char_no_loop
+translator:
+  dictionary: kwriter
+  prism: kwriter_full
+  enable_user_dict: true
+  enable_correction: true
+  enable_sentence: true
+  enable_completion: true
+  initial_quality: 1
+menu:
+  page_size: 5
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyz
+  delimiter: " '"
+  algebra:
+    - "abbrev/^([a-z]).+$/$1/"

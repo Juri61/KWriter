@@ -1,6 +1,7 @@
 """Exercise real Rime and the production scene on the desktop."""
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,6 +49,103 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
         run(['Home', 'Right', 'Right', key, 'Ctrl+s'], *key_flags)
         assert keystrokes.read_text() == expected, (key, keystrokes.read_text())
 
+    # The same pinyin lexicon serves both double pinyin layouts.
+    rare_file = root / '生僻字.md'
+    rare_preview = root / 'rare.svg'
+    def rare_search(events, *args):
+        run(events, *args)
+        rare_file.with_name('.'+rare_file.name+'.native-recovery').unlink(missing_ok=True)
+
+    stale_user = root / 'previous-rime'
+    shutil.copytree(shared / 'build', stale_user / 'build')
+    (stale_user / 'build' / 'kwriter.table.bin').write_bytes(b'old local build')
+    rare_file.write_text('')
+    run(['Ctrl+Shift+Space', *'xixisusu', 'Space', 'Ctrl+s'],
+        '--file', str(rare_file), '--rime-user', str(stale_user))
+    assert rare_file.read_text() == '窸窸窣窣'
+    assert (stale_user / 'build' / 'kwriter.table.bin').read_bytes() == b'old local build'
+
+    for switches in (['Ctrl+Shift+Space'], ['Ctrl+Shift+Space'] * 2):
+        args = ('--file', str(rare_file), '--preview', str(rare_preview))
+        rare_file.write_text('')
+        run([*switches, *'xixisusu', 'Space', 'Ctrl+s'], *args)
+        assert rare_file.read_text() == '窸窸窣窣', rare_file.read_text()
+        for code, expected in [('ge', '舸'), ('yi', '翊'), ('xi', '窸'), ('su', '窣')]:
+            for page in range(10):
+                events = [*switches, *code, *(['PageDown'] * page)]
+                rare_search(events, *args)
+                entries = [node.text for node in ET.parse(rare_preview).findall('s:text', ns)]
+                slot = next((label[0] for label in entries if re.fullmatch(r'[1-5]\. '+expected, label or '')), None)
+                if slot:
+                    rare_file.write_text('')
+                    run([*events, slot, 'Ctrl+s'], *args)
+                    assert rare_file.read_text() == expected, (code, expected, slot)
+                    break
+            else:
+                raise AssertionError((code, expected, switches))
+        rare_search([*switches, *'yi', *(['PageDown'] * 160)], *args)
+        end_page = rare_preview.read_text()
+        assert '›' not in end_page and re.search(r'[1-5]\. \S', end_page)
+        rare_search([*switches, *'yi', *(['PageDown'] * 170)], *args)
+        assert rare_preview.read_text() == end_page
+        rare_search([*switches, *'qzqz', 'Tab', *(['PageDown'] * 20)], *args)
+        # NearSearchCorrector can now rescue qzqz in both layouts.
+        assert '1. ' in rare_preview.read_text() and '›' not in rare_preview.read_text()
+
+    def compose(events):
+        rare_file.write_text('')
+        rare_search(events, *args)
+        return [node.text or '' for node in ET.parse(rare_preview).findall('s:text', ns)]
+
+    sg = ['Ctrl+Shift+Space']
+    assert '回车输入原文' in compose([*sg,'a','PageDown'])
+    # A custom high-weight 妳 can also produce 妳好 during typo correction.
+    greeting = '妳好' if '1. 妳' in compose(list('ni')) else '你好'
+    corrected = compose([*'nihso','Tab'])
+    assert '1. '+greeting in corrected and any(t.endswith('. 你好') for t in corrected)
+    if (shared / 'radicals.tsv').exists():
+        for switches, normal, expected in [([], 'nihao', '你好'), (sg, 'ui', '是'), (sg*2, 'ui', '是'), (sg*3, 'ui', '是')]:
+            assert '1. 翊 yi' in compose([*switches,'Shift+u',*'liyu'])
+            compose([*switches,'Shift+u',*'liyu','1',*normal,'Space','Ctrl+s'])
+            assert rare_file.read_text()=='翊'+expected
+        for code, glyph in [('menbai','闝'),('zhouke','舸'),('xinji','愱'),('xinzhi','忮'),('huohuohuo','焱')]:
+            compose(['Shift+u',*code,'Space','Ctrl+s'])
+            assert rare_file.read_text()==glyph
+        compose(['Shift+u',*'liyx','Left','Delete','u','Space','Ctrl+s'])
+        assert rare_file.read_text()=='翊'
+        compose(['Shift+u',*'liyu','Escape','Shift+u',*'liyu','Enter','Ctrl+s'])
+        assert rare_file.read_text()=='Uliyu'
+        compose(['Ctrl+Space','Shift+u',*'liyu','Ctrl+s'])
+        assert rare_file.read_text()=='Uliyu'
+        assert '1. 翊 yi' in compose(['Shift+u',*'liyu','PageDown','PageUp'])
+        print('Inline U component lookup, editing, cancellation, literal and return to pinyin PASS')
+    assert any(t.endswith('. 你好') for t in compose([*sg,*'nihj','Tab']))
+    strict=compose([*sg,*'nihj'])
+    assert not any(t.endswith('. 你好') for t in strict),strict
+    assert compose([*sg,*'nihj','Tab','Tab'])==strict
+    compose([*sg,*'nihj','Tab','2','Ctrl+s'])
+    assert rare_file.read_text()=='你好'
+    compose([*'nihao','Shift','?','Ctrl+s'])
+    assert rare_file.read_text()=='你好？'
+    assert 'ni|hao' in compose([*'nihao','Left'])
+    assert 'ni h|ao' in compose([*'nihao','Left','Right'])
+    compose([*sg,*'nihj','Left','Right','Delete','k','1','Ctrl+s'])
+    assert rare_file.read_text()=='你好'
+    # Let a pending edit reach the display, then idle with the popup open.
+    idle=run([*sg,'n','Wait 70','i','Wait 980','Escape','Ctrl+s'],*args)
+    assert 'quality_passes=3 ' in idle.stderr, idle.stderr
+    assert 'clean_passes=1 ' in idle.stderr, idle.stderr
+    phrase=[*sg,*'vegep;jwgoigdeyigegrjm']
+    shown=compose(phrase)
+    picked=next(t[3:] for t in shown if t.startswith('1. '))
+    assert picked.startswith('这个评价过程') and picked.endswith('关键')
+    compose([*phrase,'1','Ctrl+s'])
+    assert rare_file.read_text()==picked
+    shown=compose([*phrase,'a','1','Space','Ctrl+s'])
+    assert rare_file.read_text()==picked and 'a|' in shown, (rare_file.read_text(),shown)
+    compose([*phrase,'a','1','Escape','Ctrl+s'])
+    assert rare_file.read_text()==picked
+
     sentence = '写到这里天色已经暗下来，我把眼前这一页重新读了一遍，然后在最后一句的末尾加上几个字'
     original = f'墨水屏写作。\n{sentence}\n下一段正文。\n最后一行。'
     doc.write_text(original)
@@ -71,14 +169,23 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     run(['Ctrl+Space', *'en', 'Ctrl+s'], *ime_flags)
     run(['Ctrl+Space', *'uijp', 'Space', 'Ctrl+s'], *ime_flags)
     assert ime_doc.read_text() == '世界；en世界'
+    run(['Ctrl+Shift+Space', *'nihk', 'Space', 'Ctrl+s'], *ime_flags)
+    assert any('自然码双拼' in label for label in labels(ime_preview))
+    run([*'vsgo','1','Ctrl+s'],*ime_flags)
+    assert ime_doc.read_text().endswith('你好中国')
     run([*'uijp', 'Escape', 'Ctrl+Shift+Space', *'wqiy', '2', *'wqiy', 'Space',
          *'vbg', '1', '7', 'Ctrl+s'], *ime_flags)
-    assert ime_doc.read_text() == '世界；en世界仰泳你好7'
+    assert ime_doc.read_text() == '世界；en世界你好中国仰泳你好7'
     assert any('五笔86' in label for label in labels(ime_preview))
     run([*'gggg', '1', 'Ctrl+s'], *ime_flags)
     assert ime_doc.read_text().endswith('仰泳你好7王')
+    run(['Ctrl+Shift+Space', *'ggte','2',*'etgn','Space','Ctrl+s'], *ime_flags)
+    assert any('五笔98' in label for label in labels(ime_preview)),labels(ime_preview)
+    assert ime_doc.read_text().endswith('王五笔毛'),ime_doc.read_text()
+    run([*'wqvb','Space','Ctrl+s'],*ime_flags)
+    assert ime_doc.read_text().endswith('五笔毛你好')
     run(['Ctrl+Shift+Space', *'nihao', 'Space', 'Ctrl+s'], *ime_flags)
-    assert ime_doc.read_text().endswith('仰泳你好7王你好')
+    assert ime_doc.read_text().endswith('你好中国仰泳你好7王五笔毛你好你好')
 
     old, new = labels(before), labels(preview)
     assert '84%' in new and '0 分钟' in new
@@ -151,6 +258,41 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert 'IME initialization' not in cold.stderr
     assert '01-原稿.md' in labels(preview_target) and not initial.exists()
     initial_library = labels(preview_target)
+    x,y=map(int,initial_library['多选 B'])
+    run([f'Tap {(x+4)/1448} {(y-5)/1072}'],*args)
+    pick=labels(preview_target)
+    x,y=map(int,pick['[ ] 01-原稿.md'])
+    run(['b',f'Tap {(x+4)/1448} {(y-5)/1072}'],*args)
+    assert '[x] 01-原稿.md' in labels(preview_target)
+    run(['b','a','Escape'],*args)
+    assert labels(preview_target)==initial_library
+    sort_root=root/'sort'
+    subdir=sort_root/'CH00'
+    subdir.mkdir(parents=True)
+    sort_flags=('--file',str(sort_root/'draft.md'),'--library',str(sort_root),'--preview',str(preview_target))
+    for j,name in enumerate(['a.md','longer.md','z.md']):
+        item=subdir/name
+        item.write_text(name)
+        os.utime(item,(1000+[0,2,1][j]*100,1000+[0,2,1][j]*100))
+    run(['b'],*sort_flags)
+    x,y=map(int,labels(preview_target)['进入 ›'])
+    run(['b',f'Tap {(x+3)/1448} {(y-4)/1072}','a'],*sort_flags)
+    checked=labels(preview_target)
+    assert '[x] a.md' in checked and '‹ 上一级' in checked and any('已选 3 项' in v for v in checked)
+    for clicks,first in enumerate(['a.md','longer.md','a.md','z.md']):
+        run(['Enter',*['s']*clicks],*sort_flags)
+        files=labels(preview_target)
+        assert any('共 3 项' in title for title in files),files
+        assert len({files[k][0] for k in ('a.md','longer.md','z.md','‹ 上一级')})==1
+        assert min(('a.md','longer.md','z.md'),key=lambda k:int(files[k][1]))==first
+    pref=('--preferences',str(root/'sortprefs'))
+    run(['Enter','Down','s'],*sort_flags,*pref)
+    assert any('3 / 3' in title for title in labels(preview_target))
+    run(['Enter','Down','Enter'],*sort_flags,*pref)
+    assert 'longer.md' in labels(preview_target)
+    run(['Enter','Down'],*sort_flags)
+    assert any('1 / 3' in title for title in labels(preview_target))
+
     for caption, title in (('管理 Tab', '文稿管理'), ('新建 Ctrl+N', '新建文稿'),
                            ('文件夹 Ctrl+Shift+N', '新建文件夹')):
         x,y = map(int,initial_library[caption])
@@ -166,6 +308,16 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     run([], *args)
     listing=labels(preview_target)
     assert {'统计目录  /','01-原稿.md','2','4'} <= listing.keys()
+    (folder/'子目录'/'子稿.md').write_text('hello!!')
+    run([], *args, '--count-setting',str(setting))
+    assert '1' in labels(preview_target)
+    setting.write_text('characters\n')
+    run([], *args, '--count-setting',str(setting))
+    assert '5' in labels(preview_target)
+    setting.write_text('with-punctuation\n')
+    run([], *args, '--count-setting',str(setting))
+    assert {'7','3'} <= labels(preview_target).keys()
+    setting.write_text('words\n')
     name_x,name_y=map(int,listing['01-原稿.md'])
     assert name_x>36
     run([f'Tap 0.95 {(name_y-5)/1072}'], *args)
@@ -235,13 +387,28 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     run(['Ctrl+h', *'nihao', 'Space', 'Enter', *'zaijian', 'Space', 'Ctrl+Enter', 'Ctrl+z'], *flags)
     assert doc.read_text() == '你好。你好。'
 
-    markdown = ('#写作日记\n## 小标题\n- 条目\n\t- [ ] 待办\n\t- [x] 完成\n'
+    doc.write_text('## 保留标题\n**保留粗体**\n- [ ] 保留待办\n**选中**正文\n末行')
+    run(['Shift+Left'], *flags)
+    assert {'保留标题','保留粗体','保留待办','选中'} <= labels(checks).keys(), labels(checks)
+    run(['Shift+Home','Shift+Up'], *flags)
+    assert {'保留标题','保留粗体','保留待办','**选中**正文'} <= labels(checks).keys(), labels(checks)
+    for closing in ('）', '】', ')'):
+        doc.write_text('- 标记，'+closing)
+        run(['Left'], *flags)
+        caret=next(e for e in ET.parse(checks).findall('s:rect',ns)
+                   if e.get('width')=='2' and e.get('height')=='31')
+        comma=int(labels(checks)[doc.read_text()][0])+3*28
+        assert comma+14 < int(caret.get('x')) < comma+28
+        run(['Left','Ctrl+Space','a','Ctrl+s'], *flags)
+        assert doc.read_text()=='- 标记，a'+closing
+
+    markdown = ('# 写作日记\n## 小标题\n##标签\n- 条目\n\t- [ ] 待办\n\t- [x] 完成\n'
                 '1. 编号\n> 引文\n**粗体**与*斜体*及~~删除~~、~~~旧句~~~。\n'
                 '\t一级缩进\n\t\t二级缩进\n```md\n# 代码示例\n```')
     doc.write_text(markdown)
     run(['Ctrl+b', 'Escape', 'Ctrl+b'], *flags)
     read = labels(checks)
-    assert {'阅读预览', '写作日记', '小标题', '•', '条目', '待办', '完成', '1.', '编号', '引文', '# 代码示例'} <= read.keys(), read
+    assert {'阅读预览', '写作日记', '小标题', '##标签', '•', '条目', '待办', '完成', '1.', '编号', '引文', '# 代码示例'} <= read.keys(), read
     assert int(read['二级缩进'][0]) > int(read['一级缩进'][0]) > int(read['写作日记'][0])
     preview_tree = ET.parse(checks)
     nodes={node.text:node.attrib for node in preview_tree.findall('s:text',ns)}
@@ -251,7 +418,7 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert len(preview_tree.findall('s:rect[@stroke="black"]',ns)) == 2
     assert '\t' not in checks.read_text()
     run(['Ctrl+Shift+o'], *flags)
-    assert {'写作日记', '  小标题'} <= labels(checks).keys()
+    assert {'写作日记', '  小标题'} <= labels(checks).keys() and '##标签' not in labels(checks)
     assert doc.read_text() == markdown
 
     list_doc=root/'列表.md'
@@ -362,6 +529,8 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert 'quality_passes=1 ' in result.stderr, result.stderr
     sample=doc.read_text()
     doc.write_text(''.join(f'试写第{i:02}段。\n' for i in range(80)))
+    burst=run(["Swipe 0.5 0.25 0.5 0.75"]*6,*flags)
+    assert 'clean_passes=1 ' in burst.stderr and int(re.search(r'quality_passes=(\d+)',burst.stderr)[1])<6, burst.stderr
     for mode in ((),('--typewriter',)):
         scrolled=run(['Swipe 0.5 0.25 0.5 0.75'],*mode,*flags)
         assert 'clean_passes=1 ' in scrolled.stderr, scrolled.stderr
@@ -404,7 +573,7 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     run(['Ctrl+p', *(['Down']*6), 'Enter', *(['Down']*3), 'Enter', '3', '7', 'Enter'], '--preferences', str(prefs), *flags)
     assert prefs.read_text().split()[1]=='37'
     run(['Ctrl+p', *(['Down']*4), 'Enter'], *flags)
-    assert '写作总览' in labels(checks) and '近 7 天' in labels(checks) and any(label.endswith('年热力图') for label in labels(checks))
+    assert '写作总览' in labels(checks) and {'本周','本月','写作统计'} <= labels(checks).keys() and any(label.endswith('年热力图') for label in labels(checks))
     run(['Ctrl+g', 'Up', 'Enter'], *flags)
     assert ET.parse(checks).getroot().get('width') == '1448'
     run(['Ctrl+p', 'Up'], *flags)
@@ -479,6 +648,55 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert trashed.with_name(recovery.name).read_text()=='同名' and not recovery.exists()
 
     from datetime import date, timedelta
+    import csv
+    power_dir=root/'power'
+    power_dir.mkdir()
+    diagnostic=('--preferences',str(power_dir/'options'),'--preview',str(stats))
+    doc.write_text('')
+    run(['Charge 925000','Charge 848000','Ctrl+j'],*diagnostic)
+    assert any('净减约 77 mAh' in x and '84%' not in x for x in labels(stats))
+    run(['Charge 925000','Full 2000000','Charge 848000','Ctrl+j'],*diagnostic)
+    assert any('净减约 77 mAh · 3.9%' in x for x in labels(stats))
+    for full, expected in [([], '−77mAh'), (['Full 2000000'],'−3.9%'), (['Full -2000000'],'≈−3.9%')]:
+        run(['Charge 925000',*full,'Charge 848000','Ctrl+s'],*diagnostic)
+        assert expected in labels(stats) and '84%' not in labels(stats),labels(stats)
+    run(['Charge 848000','Full 2000000','Charge 925000','Ctrl+s'],*diagnostic)
+    assert '+3.9%' in labels(stats)
+    run(['Charge 925000','Charge -1','Ctrl+j'],*diagnostic)
+    assert not any('mAh' in key for key in labels(stats))
+    cycle=run(['Ctrl+j','Enter'],*diagnostic)
+    assert int(re.search(r'render_updates=(\d+)',cycle.stderr)[1])<32,cycle.stderr
+    run(['Ctrl+j'],*diagnostic)
+    assert '耗电诊断 D' in labels(stats) and not list(power_dir.glob('*.csv'))
+    run(['Ctrl+j','d','Enter',*'nihao','Space','Ctrl+s','Battery 82','Ctrl+j','d'],*diagnostic)
+    with next(power_dir.glob('*.csv')).open() as log:
+        rows=list(csv.DictReader(log))
+    assert [r['event'] for r in rows]==['start','stop']
+    assert all(None not in r and int(r['probe_us'])>=0 for r in rows)
+    assert all(rows[0][key]=='' for key in ('cpu0_avg_khz','cpu0_idle_state_us_entries','wifi_events','bt_wakeup_count','bt_irqs'))
+    assert [r['battery_pct'] for r in rows]==['84','82']
+    assert int(rows[-1]['saves'])==1 and int(rows[-1]['keys'])>=6
+    assert int(rows[-1]['candidate_pixels'])>0 and int(rows[-1]['ime_us'])>0
+    sample=rows[-1]
+    assert sample['wait_samples']=='0' and sample['wait_p95_us']==''
+    assert sample['queue_samples']=='0' and sample['queue_p95_us']==''
+    assert all(int(sample[k])>=0 for k in ('panel_settles','idle_pixels','wave_fallbacks','du_accepted','gl16_driver_us'))
+    assert sample['refresh_policy']=='1' and sample['fixed_row']=='0'
+    assert int(sample['key_max_us'])>=int(sample['key_p95_us'])>=int(sample['key_p50_us'])
+    for suffix,total in [('count','refreshes'),('pixels','pixels')]:
+        assert sum(int(sample[w+'_'+suffix]) for w in ('auto','du','gc16','flash','gl16'))==int(sample[total])
+    assert '你好' not in str(rows) and 'nihao' not in str(rows)
+    run(['Ctrl+j','d'],*diagnostic)
+    assert len(list(power_dir.glob('*.csv')))==2
+    modes=root/'count-history' 
+    doc.write_text('')
+    mode_args=('--count-setting',str(setting),'--preferences',str(modes),'--preview',str(stats))
+    Path(str(modes)+'.writing').write_text('KWriterWriting2 0\n2020-01-01 20 9\n')
+    run(['Ctrl+Space', *'hello!', 'Ctrl+s','Battery 81','Ctrl+j'],*mode_args)
+    assert '累计 10 字' in labels(stats) and any('84% → 81%' in x for x in labels(stats))
+    for expected in ('累计 5 字符','累计 6 含标点','累计 10 字'):
+        run(['Ctrl+w','Ctrl+j'],*mode_args)
+        assert expected in labels(stats),labels(stats)
     writing = root / 'writing-settings'
     history_file = Path(str(writing)+'.writing')
     today = date.today().isoformat()
@@ -487,13 +705,24 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     doc.write_text('')
     run([*'nihao', 'Space', 'Wait 1200', *'shijie', 'Space', 'Ctrl+s', 'Ctrl+s'], '--preferences', str(writing), *flags)
     history = history_file.read_text().splitlines()
-    assert history[0]=='KWriterWriting2 3780'
-    assert f'{yesterday} 121 0' in history and f'{today} 1 4' in history
+    assert history[0]=='KWriterWriting3 3780'
+    assert f'{yesterday} 121 0 0 0' in history and f'{today} 1 4 4 4' in history
+    run(['Ctrl+j'], '--preferences', str(writing), *flags)
+    week=labels(checks)
+    power=next(k for k in week if k.startswith('本次 '))
+    assert int(week['本周'][1])==int(week['本月'][1])>int(week[power][1])
+    assert int(week['本周'][0])<100 and int(week['本月'][0])>1300
+    monday=date.today()-timedelta(days=date.today().weekday())
+    dates=[str((monday+timedelta(days=i)).day) for i in range(7)]
+    assert [int(week[d][0]) for d in dates]==sorted(int(week[d][0]) for d in dates)
+    tap_month='Tap %f %f'%((int(week['本月'][0])+4)/1448,(int(week['本月'][1])-5)/1072)
+    run(['Ctrl+j',tap_month], '--preferences', str(writing), *flags)
+    assert f'{date.today().year} 年 {date.today().month} 月' in labels(checks)
     run(['Ctrl+j'], '--preferences', str(writing), *flags)
     assert '累计 4 字' in labels(checks) and '1 小时 5 分钟' in labels(checks)
-    assert '4 字' in labels(checks)
+    assert '4 字' not in labels(checks)
     run(['Ctrl+j', 'Right'], '--preferences', str(writing), *flags)
-    assert {'累计 4 字', '1 小时 5 分钟', '4 字'} <= labels(checks).keys()
+    assert {'累计 4 字', '1 小时 5 分钟'} <= labels(checks).keys()
     assert {'字数', '时长'}.isdisjoint(labels(checks))
     assert history_file.read_text().splitlines()==history
 
@@ -519,13 +748,14 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert month_label(date.today()) in labels(checks) and '>' not in labels(checks)
     assert str(date.today().year-1)+' 年热力图' in labels(checks) and '下年' in labels(checks)
     # KPW5, the two 6-inch Basic models, and the existing KPW6.
-    for panel in ((1236,1648),(1072,1448),(1272,1696)):
+    panels=((1236,1648),(1072,1448),(1272,1696),(1264,1680),(1860,2480),(1980,2640))
+    for panel in panels:
         screen_width,screen_height=panel
         geometry=('--width',str(screen_width),'--height',str(screen_height))
         run(['Ctrl+g','Down','Enter','Ctrl+g','Enter'], *geometry, *flags)
         screen=ET.parse(checks).getroot()
         assert (int(screen.get('width')),int(screen.get('height')))==panel
-    for screen_width,screen_height in ((1236,1648),(1648,1236),(1072,1448),(1448,1072),(1272,1696),(1696,1272)):
+    for screen_width,screen_height in (*panels, *((h,w) for w,h in panels)):
         run(['Ctrl+j','m','['], '--preferences', str(writing), '--width',str(screen_width),
             '--height',str(screen_height), *flags)
         rects=ET.parse(checks).findall('s:rect',ns)
@@ -542,5 +772,82 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     run(['Ctrl+Space', *'Native', 'Ctrl+s'], '--rime-shared', str(root / 'missing-rime'))
     assert doc.read_text()=='Native'
 
-print('Real Rime: mixed input, Sogou semicolon, Flypy and offline Wubi 86 switching, Wubi numeric selection and restored preferences, caret-following five-choice pane, stable body positions, long-document insert, empty draft recovery; statistics month arrows, information bar, focus visibility and persisted count modes; library create/open, menu, rotation, no overwrite and recovery; search, replace, selection, clipboard, outline, preferences, paragraph movement, material cards, Chinese names, styled typography, font chooser and read-only preview')
+    # KT3 / KT4 startup defaults, using a clean profile per orientation.
+    for width, height in ((600, 800), (800, 600)):
+        small = root / f'basic-{width}.md'
+        image = small.with_suffix('.svg')
+        original = '第一段文字。\n' * 1200
+        small.write_text(original)
+        def basic(events, *extra):
+            subprocess.run([str(host), '--headless', '--width', str(width), '--height', str(height),
+                            '--file', str(small), '--preview', str(image), '--replay', '-',
+                            '--rime-shared', str(shared), '--rime-user', str(root / f'user-{width}'), *extra],
+                           input='\n'.join(events)+'\n', capture_output=True, text=True, check=True)
+            return {e.text:e.get('font-size') for e in ET.parse(image).findall('s:text',ns)}
+        page = basic(['Ctrl+j'])
+        assert page['写作统计']=='20' and any(t and t.endswith('年热力图') for t in page)
+        assert '保存并退出    Ctrl+Q' in basic(['Ctrl+p'])
+        assert basic(['Home'], '--font-px', '36')['第一段文字。']=='36'
+        pane = basic(['Up','Up','Home','Ctrl+Shift+Space',*'nihk'])
+        assert pane['1. 你好']=='28' and any(t and t.startswith('5. ') for t in pane)
+        assert {'菜单','输入法','文稿'} <= pane.keys()
+        # The uncommitted preview leaves a recovery draft. Test saving on a fresh copy.
+        small = root / f'save-{width}.md'
+        small.write_text(original)
+        basic(['Up','Up','Home','Ctrl+Shift+Space',*'nihk','1','Ctrl+s'])
+        saved = small.read_text()
+        assert saved.count('你好')==1 and saved.replace('你好','')==original
+    print('Basic 2016/2019 portrait and landscape editor, Rime, menu and statistics PASS')
+
+print('Real Rime: mixed input, Sogou semicolon, Flypy and offline Wubi 86/98 switching, Wubi numeric selection and restored preferences, caret-following five-choice pane, stable body positions, long-document insert, empty draft recovery; statistics month arrows, information bar, focus visibility and persisted count modes; library create/open, menu, rotation, no overwrite and recovery; search, replace, selection, clipboard, outline, preferences, paragraph movement, material cards, Chinese names, styled typography, font chooser and read-only preview')
 print(result.stderr.strip())
+
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    keys=root/'keys'
+    doc=root/'display.md'
+    preview=root/'display.svg'
+    pref=root/'settings'
+    base=[str(host),'--headless','--font-px','28','--width','1072','--height','1448',
+          '--file',str(doc),'--preferences',str(pref),'--preview',str(preview),
+          '--replay',str(keys),'--rime-shared',str(shared),'--rime-user',str(root/'user')]
+    settings=['Ctrl+p']+['Down']*6+['Enter']
+    run(settings+['Up','Enter'])
+    config=root/'settings.display'
+    assert config.read_text().strip()=='1 1 330'
+    config.write_text('2 1\n')  # legacy battery profile loads as adaptive
+    for policy in (2,0,1):
+        run(settings+['Up','Up','Enter'])
+        assert config.read_text().strip()==f'{policy} 1 330'
+    def panel(events):
+        base[base.index("--file")+1]=str(root/f"panel-{len(events)}-{config.read_text().strip()}.md")
+        run(events+['n','Wait 60','i','Wait 90'])
+        base[base.index("--file")+1]=str(doc)
+        pane=next(el for el in ET.parse(preview).findall('s:rect',ns) if el.get('data-id')=='panel')
+        rule=ET.parse(preview).find("s:rect[@data-id='dock-rule']",ns)
+        if config.read_text().split()[1]=='1':
+            assert not pane.get('stroke') and rule.get('y')==pane.get('y')
+        else:
+            assert pane.get('stroke') and rule is None
+        return int(pane.get('x')),int(pane.get('y'))
+    assert panel([])==panel(['Enter']*4+['Shift+Space']*35)
+    # The dock must stay outside the paragraph, even near the bottom at a large font.
+    for width,height,px in [(1072,1448,28),(600,800,28),(800,600,64),(1448,1072,42)]:
+        testdoc=root/f'insert-{width}.md'
+        testdoc.write_text('甲乙丙丁'*70)
+        flags=['--file',str(testdoc),'--width',str(width),'--height',str(height),'--font-px',str(px)]
+        def body_and_pane(events):
+            run([*['Up']*3,*events],*flags)
+            svg=ET.parse(preview)
+            body=[int(e.get('y')) for e in svg.findall('s:text',ns) if e.text and e.text[0] in '甲乙丙丁']
+            return body,next((e for e in svg.findall('s:rect',ns) if e.get('data-id')=='panel'),None)
+        before,_=body_and_pane([])
+        after,pane=body_and_pane(['n','i'])
+        assert before==after and len(before)>=2,(width,before,after)
+        assert all(b-a==(px*14+9)//10 for a,b in zip(before,before[1:])),before
+        assert int(pane.get('x'))==10 and max(after)<int(pane.get('y'))
+        assert height-110<=int(pane.get('y'))+int(pane.get('height'))<height
+    run(settings+['Up','Enter'])
+    assert config.read_text().strip()=='1 0 330'
+    assert panel([])!=panel(['Enter']*4)
+    print('Refresh policy persistence and fixed/following candidate coordinates PASS')

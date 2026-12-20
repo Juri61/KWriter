@@ -1,7 +1,7 @@
 {
   "id": "kwriter-keep",
   "name": "KWriter Keep",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "minAppVersion": "1.5.0",
   "description": "在局域网内取回 Kindle 文稿，或将选中的 Markdown 笔记发送到 KWriter 收件箱。",
   "author": "KWriter contributors",

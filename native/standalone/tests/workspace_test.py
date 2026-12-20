@@ -130,4 +130,51 @@ with tempfile.TemporaryDirectory() as tmp:
     run('Tab','Down','Down','Enter',file=lib/'missing.md',preview=preview)
     assert 'tab-delete.md' in preview.read_text()
 
+    lib=root/'batch'
+    lib.mkdir()
+    directory=lib/'branch'
+    directory.mkdir()
+    target=lib/'destination'
+    target.mkdir()
+    child=directory/'child.md'
+    first=lib/'a.md'
+    second=lib/'b.md'
+    for item in [child,first,second]:item.write_text(item.name)
+    backup=lib/'.a.md.native-backup'
+    backup.write_text('backup')
+    empty=lib/'missing.md'
+    pair=['b','Down','Down','Space','Down','Space']
+    for suffix in [('Escape',),('Enter','Enter','Delete','Escape')]:
+        run(*pair,'Delete',*suffix,file=empty,preview=preview)
+        assert first.exists() and second.exists() and not (lib/'.trash').exists()
+        assert '[x] a.md' in preview.read_text() and '[x] b.md' in preview.read_text()
+    run(*pair,'Delete','Enter','Enter',file=empty,preview=preview)
+    assert first.exists() and second.exists() and '再次确认删除' in preview.read_text()
+    # A conflict on the last item must prevent the first move too.
+    collision=target/'b.md'
+    collision.write_text('other')
+    move=['m','Down','Enter','Space']
+    run(*pair,*move,file=empty,preview=preview)
+    assert first.exists() and second.exists() and collision.read_text()=='other'
+    assert '同名冲突' in preview.read_text()
+    collision.unlink()
+    run('Space','m','Enter','Space',file=empty,preview=preview)
+    assert child.exists() and '不能移入自身' in preview.read_text()
+    run(*pair,*move,file=empty)
+    assert (target/backup.name).read_text()=='backup'
+    assert (target/'b.md').read_text()=='b.md' and not first.exists()
+    # Pick a directory, one descendant, and a note in another folder.
+    mixed=['Space','Right','Down','Space','Left','Down','Right','Down','Space']
+    run(*mixed,'Delete',file=empty,preview=preview)
+    assert '1 篇文稿，1 个文件夹' in preview.read_text(),preview.read_text()
+    run(*mixed,'Delete','Enter','y',file=empty)
+    trash=lib/'.trash'
+    assert not directory.exists() and not (target/'a.md').exists()
+    assert (target/'b.md').exists() and len(list(trash.iterdir()))==2
+    assert next(trash.glob('*/branch/child.md')).read_text()=='child.md'
+    assert next(trash.glob('*/a.md')).parent.joinpath('.origin').read_text()=='destination'
+    for _ in range(2):run('Tab','Down','Down','Enter','Enter',file=empty)
+    assert child.exists() and (target/'a.md').exists()
+    print('Multi-select move, conflict, confirmations, nested trash and restore PASS')
+
 print('Workspace recovery, chapters, search and 100k-character editing PASS')

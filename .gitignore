@@ -1,12 +1,9 @@
 .DS_Store
 .build/
 dist/
+release/
 __pycache__/
 *.pyc
+*.log
+power-*.csv
 KWriterNative/
-session.log
-session.previous.log
-keyboard.txt
-keyboards.txt
-device-check.txt
-obsidian-plugin/data.json
