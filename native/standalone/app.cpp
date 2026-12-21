@@ -4037,7 +4037,7 @@ int main(int argc,char** argv){
                 }else if(line.compare(0,4,"Tap ")==0){
                     std::istringstream coords(line.substr(4));
                     kw::TouchPoint point{};
-                    if(coords>>point.x>>point.y)app.tap(point);
+                    if(coords>>point.x>>point.y)app.touch({point,point,false});
                 }else app.event(replayEvent(line));
                 display.flush();
             }
@@ -4050,6 +4050,7 @@ int main(int argc,char** argv){
         std::signal(SIGTERM,stopped);std::signal(SIGINT,stopped);std::signal(SIGHUP,stopped);
         App app(o,display);display.flush();app.firstFrameReady();display.flush();
         kw::Touchscreen touchscreen;
+        touchscreen.attach();
         std::cerr<<(touchscreen.descriptor()>=0?"Touchscreen detected":"No direct touchscreen detected; keyboard is available")<<'\n';
         bool wasConnected=keyboard.connected();
         while(!app.quit&&!signalled){
@@ -4061,7 +4062,14 @@ int main(int argc,char** argv){
             for(size_t i=1;i<fds.size()&&!app.quit&&!signalled;++i){
                 if(!fds[i].revents||app.networkEvent(fds[i]))continue;
                 if(fds[i].fd==touchscreen.descriptor()){
-                    if(fds[i].revents&POLLIN){if(auto gesture=touchscreen.readGesture())app.touch(*gesture);}
+                    if(fds[i].revents&POLLIN){
+                        auto batch=touchscreen.readGestures();
+                        for(const auto& gesture:batch.gestures){
+                            if(app.quit||signalled)break;
+                            app.touch(gesture);
+                        }
+                        if(batch.disconnected)touchscreen.closeDevice();
+                    }
                     if(fds[i].revents&(POLLERR|POLLHUP|POLLNVAL))touchscreen.closeDevice();
                     continue;
                 }

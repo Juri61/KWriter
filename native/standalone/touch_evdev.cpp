@@ -1,107 +1,152 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "touch_evdev.hpp"
 #ifdef __linux__
-#include <algorithm>
-#include <cmath>
+#include <cerrno>
 #include <cstring>
+#include <ctime>
 #include <dirent.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <poll.h>
 #include <string>
 #include <sys/ioctl.h>
 #include <unistd.h>
 #endif
 
 namespace kw {
+Touchscreen::~Touchscreen(){closeDevice();}
 #ifdef __linux__
 namespace {
+constexpr unsigned word=8*sizeof(unsigned long);
 bool marked(const unsigned long* flags,unsigned bit){
-    constexpr unsigned word=8*sizeof(unsigned long);
     return (flags[bit/word]>>(bit%word))&1UL;
 }
+using Keys=unsigned long[(KEY_MAX+word)/word];
+bool fingerOnly(int fd){
+    Keys keys{};
+    if(ioctl(fd,EVIOCGBIT(EV_KEY,sizeof(keys)),keys)<0)return false;
+    for(unsigned k=1;k<=KEY_MAX;++k){
+        if(!marked(keys,k))continue;
+        switch(k){
+            case BTN_TOUCH:case BTN_TOOL_FINGER:case BTN_TOOL_DOUBLETAP:
+            case BTN_TOOL_TRIPLETAP:case BTN_TOOL_QUADTAP:case BTN_TOOL_QUINTTAP:break;
+            default:return false; // pen, mouse or shared hardware buttons
+        }
+    }
+    return true;
 }
-Touchscreen::Touchscreen(){
+
+// Read current slot data instead of assuming the first events include all axes.
+int snapshot(int fd,TouchDecoder& decoder){
+    unsigned long props=0,axes[(ABS_MAX+word)/word]={};
+    if(ioctl(fd,EVIOCGPROP(sizeof(props)),&props)<0||marked(&props,INPUT_PROP_POINTER)||
+       ioctl(fd,EVIOCGBIT(EV_ABS,sizeof(axes)),axes)<0)return 0;
+    const bool direct=marked(&props,INPUT_PROP_DIRECT);
+    const bool slots=marked(axes,ABS_MT_SLOT)&&marked(axes,ABS_MT_TRACKING_ID)&&
+                     marked(axes,ABS_MT_POSITION_X)&&marked(axes,ABS_MT_POSITION_Y);
+    const int xc=slots?ABS_MT_POSITION_X:ABS_X,yc=slots?ABS_MT_POSITION_Y:ABS_Y;
+    input_absinfo x{},y{};
+    if(!marked(axes,xc)||!marked(axes,yc)||ioctl(fd,EVIOCGABS(xc),&x)<0||
+       ioctl(fd,EVIOCGABS(yc),&y)<0||x.maximum<=x.minimum||y.maximum<=y.minimum)return 0;
+    decoder=TouchDecoder(slots,x.minimum,x.maximum,y.minimum,y.maximum);
+    if(!slots){
+        Keys keys{};
+        if(!direct||ioctl(fd,EVIOCGBIT(EV_KEY,sizeof(keys)),keys)<0||!marked(keys,BTN_TOUCH))return 0;
+        if(ioctl(fd,EVIOCGKEY(sizeof(keys)),keys)<0)return 0;
+        decoder.seed(0,x.value,y.value,marked(keys,BTN_TOUCH));
+        return 1;
+    }
+    input_absinfo slot{};
+    if(ioctl(fd,EVIOCGABS(ABS_MT_SLOT),&slot)<0||slot.minimum!=0||slot.maximum>=TouchDecoder::capacity||
+       slot.value<0||slot.value>slot.maximum)return 0;
+    using Values=int[TouchDecoder::capacity+1];
+    Values xs{xc},ys{yc},ids{ABS_MT_TRACKING_ID};
+    for(auto values:{xs,ys,ids})if(ioctl(fd,EVIOCGMTSLOTS(sizeof(Values)),values)<0)return 0;
+    for(int i=0;i<=slot.maximum;++i)decoder.seed(i,xs[i+1],ys[i+1],ids[i+1]>=0);
+    decoder.select(slot.value);
+    return direct?3:2;
+}
+bool scan(int* attached,TouchDecoder& decoder,bool& monotonic){
     DIR* directory=opendir("/dev/input");
-    if(!directory)return;
+    if(!directory)return false;
     int best=0;
     while(auto* entry=readdir(directory)){
         if(std::strncmp(entry->d_name,"event",5))continue;
         const auto path=std::string("/dev/input/")+entry->d_name;
         int fd=open(path.c_str(),O_RDONLY|O_NONBLOCK|O_CLOEXEC);
         if(fd<0)continue;
-        unsigned long props=0;
-        input_absinfo x{},y{};
-        const bool direct=ioctl(fd,EVIOCGPROP(sizeof(props)),&props)>=0&&marked(&props,INPUT_PROP_DIRECT);
-        const bool multi=ioctl(fd,EVIOCGABS(ABS_MT_POSITION_X),&x)==0&&ioctl(fd,EVIOCGABS(ABS_MT_POSITION_Y),&y)==0;
-        bool axes=multi||(ioctl(fd,EVIOCGABS(ABS_X),&x)==0&&ioctl(fd,EVIOCGABS(ABS_Y),&y)==0);
-        // Scribe exposes a direct pen digitizer as well as a finger panel.
-        // Older touch drivers can advertise MT axes without INPUT_PROP_DIRECT.
-        unsigned long keys[(KEY_MAX+8*sizeof(unsigned long))/(8*sizeof(unsigned long))]={};
-        ioctl(fd,EVIOCGBIT(EV_KEY,sizeof(keys)),keys);
-        const bool pen=marked(keys,BTN_TOOL_PEN)||marked(keys,BTN_STYLUS)||marked(keys,BTN_TOOL_RUBBER);
-        const bool pointer=marked(&props,INPUT_PROP_POINTER)||marked(keys,BTN_MOUSE);
-        const int rank=multi?(direct?3:2):direct&&marked(keys,BTN_TOUCH)?1:0;
-        if(!pen&&!pointer&&rank>best&&axes&&x.maximum>x.minimum&&y.maximum>y.minimum){
-            closeDevice();
-            best=rank;
-            fd_=fd;xCode_=multi?ABS_MT_POSITION_X:ABS_X;yCode_=multi?ABS_MT_POSITION_Y:ABS_Y;
-            minX_=x.minimum;maxX_=x.maximum;minY_=y.minimum;maxY_=y.maximum;
-            if(best==3)break;
-            continue;
-        }
-        close(fd);
+        int clockId=CLOCK_MONOTONIC;
+        const bool useMonotonic=attached&&ioctl(fd,EVIOCSCLOCKID,&clockId)==0;
+        TouchDecoder candidate;
+        const int rank=fingerOnly(fd)?snapshot(fd,candidate):0;
+        if(rank<=best){close(fd);continue;}
+        if(!attached){close(fd);best=rank;break;}
+        if(ioctl(fd,EVIOCGRAB,1)<0){close(fd);continue;}
+        if(*attached>=0)close(*attached);
+        *attached=fd;
+        decoder=candidate;
+        monotonic=useMonotonic;
+        best=rank;
+        if(best==3)break;
     }
     closedir(directory);
-    // Keep taps out of paused GUI queues. Skip devices with hardware keys.
-    unsigned long keys[(KEY_MAX+8*sizeof(unsigned long))/(8*sizeof(unsigned long))]={};
-    if(fd_>=0&&ioctl(fd_,EVIOCGBIT(EV_KEY,sizeof(keys)),keys)>=0){
-        for(unsigned k=1;k<BTN_MISC;++k)if(marked(keys,k))return;
-        grabbed_=ioctl(fd_,EVIOCGRAB,1)==0;
-    }
+    return best!=0;
 }
-Touchscreen::~Touchscreen(){closeDevice();}
-void Touchscreen::closeDevice(){if(fd_>=0){if(grabbed_)ioctl(fd_,EVIOCGRAB,0);grabbed_=false;close(fd_);fd_=-1;}}
-std::optional<TouchGesture> Touchscreen::readGesture(){
-    std::optional<TouchGesture> result;
-    input_event event{};
-    while(read(fd_,&event,sizeof(event))==sizeof(event)){
-        if(event.type==EV_ABS&&event.code==ABS_MT_SLOT){slot_=event.value;continue;}
-        if(event.type==EV_ABS&&slot_!=0&&event.code==ABS_MT_TRACKING_ID&&event.value>=0)
-            multiTouch_=true;
-        if(event.type==EV_ABS&&slot_==0){
-            if(event.code==xCode_)x_=event.value;
-            else if(event.code==yCode_)y_=event.value;
-            else if(event.code==ABS_MT_TRACKING_ID){
-                if(event.value>=0){down_=true;started_=moved_=release_=multiTouch_=false;}
-                else if(down_)release_=true;
-            }
+long long nowUs(clockid_t id){
+    timespec t{};
+    clock_gettime(id,&t);
+    return t.tv_sec*1000000LL+t.tv_nsec/1000;
+}
+}
+bool Touchscreen::probe(){
+    TouchDecoder decoder;
+    bool monotonic=false;
+    return scan(nullptr,decoder,monotonic);
+}
+bool Touchscreen::attach(){return fd_>=0||scan(&fd_,decoder_,monotonic_);}
+void Touchscreen::closeDevice(){
+    if(fd_>=0){ioctl(fd_,EVIOCGRAB,0);close(fd_);fd_=-1;}
+    resync_=false;
+}
+TouchBatch Touchscreen::readGestures(){
+    TouchBatch batch;
+    const long long offset=monotonic_?0:nowUs(CLOCK_MONOTONIC)-nowUs(CLOCK_REALTIME);
+    input_event events[32];
+    for(int pass=0;pass<8;++pass){
+        const auto bytes=read(fd_,events,sizeof(events));
+        if(bytes<0&&errno==EINTR)continue;
+        if(bytes<0&&(errno==EAGAIN||errno==EWOULDBLOCK))break;
+        if(bytes<=0||bytes%sizeof(input_event)){
+            decoder_.disconnect(batch);
+            closeDevice();
+            break;
         }
-        if(event.type==EV_KEY&&event.code==BTN_TOUCH){
-            if(event.value&&!down_){down_=true;started_=moved_=release_=multiTouch_=false;}
-            else if(!event.value&&down_)release_=true;
-        }
-        if(event.type!=EV_SYN)continue;
-        if(event.code==SYN_DROPPED){down_=release_=started_=false;continue;}
-        if(event.code!=SYN_REPORT||!down_)continue;
-        long long stamp=event.input_event_sec*1000LL+event.input_event_usec/1000;
-        if(!started_){firstMs_=stamp;firstX_=x_;firstY_=y_;started_=true;}
-        moved_=moved_||std::abs(double(x_-firstX_))/(maxX_-minX_)>0.045||
-                        std::abs(double(y_-firstY_))/(maxY_-minY_)>0.045;
-        if(release_){
-            auto position=[&](int x,int y){
-                return TouchPoint{std::clamp(double(x-minX_)/(maxX_-minX_),0.0,1.0),
-                                  std::clamp(double(y-minY_)/(maxY_-minY_),0.0,1.0)};
-            };
-            if(!multiTouch_)result=TouchGesture{position(firstX_,firstY_),position(x_,y_),moved_,stamp-firstMs_};
-            down_=release_=started_=false;
+        for(size_t i=0;i<size_t(bytes)/sizeof(input_event);++i){
+            if(resync_)continue;
+            const auto& e=events[i];
+            const auto us=e.input_event_sec*1000000LL+e.input_event_usec+offset;
+            decoder_.feed(e.type,e.code,e.value,us,batch);
+            if(e.type==EV_SYN&&e.code==SYN_DROPPED)resync_=true;
         }
     }
-    return result;
+    if(resync_){
+        // A drop may occur in the very last read of the budget. Do not wait
+        // for another tap to discover that the stale queue was already drained.
+        pollfd pending{fd_,POLLIN,0};
+        if(poll(&pending,1,0)==0){
+            if(!snapshot(fd_,decoder_)){
+                decoder_.disconnect(batch);
+                closeDevice();
+            }
+            resync_=false;
+        }
+    }
+    return batch;
 }
 #else
-Touchscreen::Touchscreen()=default;
-Touchscreen::~Touchscreen()=default;
+bool Touchscreen::probe(){return false;}
+bool Touchscreen::attach(){return false;}
 void Touchscreen::closeDevice(){}
-std::optional<TouchGesture> Touchscreen::readGesture(){return std::nullopt;}
+TouchBatch Touchscreen::readGestures(){TouchBatch b;b.disconnected=true;return b;}
 #endif
 }

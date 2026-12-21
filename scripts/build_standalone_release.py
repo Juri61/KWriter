@@ -95,7 +95,7 @@ def main():
     run(['clang', '-std=c11', '-Wall', '-Wextra', '-Werror',
          BASE / 'tests/fbink_rotation_test.c', '-o', rotation_test])
     run([rotation_test])
-    for suite, source in [('core', 'core.cpp'), ('input', 'input_evdev.cpp'), ('lan_expiry', 'lan_export.cpp')]:
+    for suite, source in [('core', 'core.cpp'), ('input', 'input_evdev.cpp'), ('touch_decoder', 'touch_evdev.cpp'), ('lan_expiry', 'lan_export.cpp')]:
         test = out / (suite + '-test')
         run(['clang++', *flags, BASE / source, BASE / 'tests' / (suite + '_test.cpp'), '-o', test])
         if suite != 'lan_expiry' or not options.defer_loopback:
