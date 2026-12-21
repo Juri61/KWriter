@@ -8,7 +8,7 @@ int main(){
     assert(s.update(false,true)&&s.source==InputSource::Screen&&s.panelVisible);
     s.panelVisible=false;
     for(int seconds:{1,16,300}){
-        (void)seconds;
+        assert(s.deadline()>InputState::Clock::now()+std::chrono::seconds(seconds));
         assert(!s.update(false,true)&&!s.panelVisible);
     }
     for(int i=0;i<100;++i){
@@ -17,7 +17,12 @@ int main(){
         assert(s.update(false,true)&&s.panelVisible);
     }
     assert(s.update(false,false)&&s.source==InputSource::NoInput&&!s.panelVisible);
-    assert(!s.update(false,false));
+    const auto start=s.lostAt;
+    for(int seconds:{0,1,3,10,15}){
+        assert(!s.update(false,false));
+        assert(s.deadline()==start+std::chrono::seconds(seconds));
+        ++s.attempts;
+    }
     assert(s.update(true,false));
     assert(matchesKeyboard("","A","/dev/input/event5"));
     assert(!matchesKeyboard("B","A","/dev/input/event5"));

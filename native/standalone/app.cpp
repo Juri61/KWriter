@@ -1023,7 +1023,7 @@ public:
             return;
         }
         if(e.ctrl){
-            if(key=="q"){finishLiteral();if(save()){std::cerr<<"Exit: Ctrl+Q\n";quit=true;}return;}
+            if(key=="q"){if(persistExit(false)){std::cerr<<"Exit: Ctrl+Q\n";quit=true;}else paint();return;}
             if(key=="s"){save();paint();return;}
             if(key=="r"){paint(true);return;}
             if(key=="f"&&e.shift){distractionFree=!distractionFree;battery.sample(lastInput);preferences();paint();return;}
@@ -1401,6 +1401,7 @@ public:
         }
     }
 #ifdef KWRITER_HEADLESS
+    void simulateFailure(bool fail){failWrites=fail;}
     void simulateCharge(int value){battery.simulateCharge(value);}
     void simulateFull(int value){battery.simulateFull(value);}
     void simulateBattery(int percent){battery.simulate(percent);}
@@ -1421,9 +1422,10 @@ public:
     }
     void devices(bool physical,bool touch){
         if(quit||!input.update(physical,touch))return;
+        rescuedBody=false;
         layoutSince=Display::micros();
         browseOrigin.reset();
-        disconnectAt=input.source==kw::InputSource::NoInput?Clock::now():Clock::time_point::max();
+
         std::cerr<<"Input: "<<(screenMode()?"screen":physical?"physical":"none")<<'\n';
         paint();
     }
@@ -1452,15 +1454,18 @@ public:
         paint();
     }
     void tick(Clock::time_point now=Clock::now()){
-        if(now>=disconnectAt){
-            disconnectAt=Clock::time_point::max();
-            // Keep the live session if either text or pending composition cannot be persisted.
-            if(save()&&(raw.empty()||inputField()||writeRecovery())){
-                std::cerr<<"Exit: keyboard disconnected for 15s; saved\n";
+        if(input.source==kw::InputSource::NoInput){
+            if(now<input.deadline()||quit)return;
+            if(persistExit(true)){
+                std::cerr<<"Exit: no input; saved\n";
                 quit=true;
             }else{
-                std::cerr<<"Disconnect exit cancelled: save failed\n";
-                paint();
+                ++input.attempts;
+                std::cerr<<"No input: persistence failed "<<input.attempts<<'\n';
+                if(input.attempts>=5){
+                    std::cerr<<"UNSAVED: all rescue attempts failed\n";
+                    exitResult=false;quit=true;
+                }
             }
             return;
         }
@@ -1485,22 +1490,26 @@ public:
         if(display.qualityPending()&&now>=lastInput+display.idleDelay())display.quality();
         if(now>=autosaveAt()){save();paint();}
     }
+    bool retryDevices()const{return input.attempts&&Clock::now()>=input.deadline();}
     int timeout()const{
+        if(input.source==kw::InputSource::NoInput)return int(std::max<long long>(0,
+            std::chrono::ceil<std::chrono::milliseconds>(input.deadline()-Clock::now()).count()));
         auto next=std::min(lan.next(),battery.deadline());
         next=std::min(next,display.frameDeadline());
         if(!awaitingBattery)next=std::min(next,display.power.deadline());
         if(zoomAt)next=std::min(next,*zoomAt);
         if(statusUntil)next=std::min(next,*statusUntil);
         if(display.qualityPending())next=std::min(next,lastInput+display.idleDelay());
-        next=std::min({next,autosaveAt(),focusTimer.deadline(),disconnectAt});
+        next=std::min({next,autosaveAt(),focusTimer.deadline(),input.deadline()});
         if(next==Clock::time_point::max())return -1;
         auto ms=std::chrono::ceil<std::chrono::milliseconds>(next-Clock::now()).count();return int(std::clamp<long long>(ms,0,60000));
     }
     bool shutdown(){
         applyZoom();
         lan.stop();
-        bool saved=save();if(saved)checkpoint();
-        if(saved&&!raw.empty()&&!inputField())writeRecovery();
+        bool saved=exitResult.has_value()?*exitResult:persistExit(true);
+        if(saved&&!modified)checkpoint();
+        if(!saved)std::cerr<<"UNSAVED: shutdown failed\n";
         if(o.headless){display.flush(true);display.quality();display.preview();}
         powerSample(true);
         display.metrics();
@@ -1518,7 +1527,11 @@ private:
     }
     LanExport lan;
     kw::InputState input{kw::InputSource::Physical,false};
-    Clock::time_point disconnectAt=Clock::time_point::max();
+    std::optional<bool> exitResult;
+    bool rescuedBody=false;
+#ifdef KWRITER_HEADLESS
+    bool failWrites=false;
+#endif
     std::optional<std::string> recoveryBytes;std::vector<int> candidatePages{0};bool english=false,available=false,latinWord=false,typewriter=false,modified=false,recoveryDirty=false;
     bool saveBlocked=false,shutDown=false;
     bool distractionFree=false;
@@ -3167,7 +3180,7 @@ private:
                 }
                 case 7:save();break;
                 case 8:paint(true);return;
-                case 9:if(preserveCurrent()){std::cerr<<"Exit: menu\n";quit=true;}break;
+                case 9:if(persistExit(false)){std::cerr<<"Exit: menu\n";quit=true;}break;
                 case 10:showSearch(View::Find);break;
                 case 11:showSearch(View::ReplaceQuery);break;
                 case 12:finishLiteral();showOutline();break;
@@ -3444,6 +3457,40 @@ private:
         static const std::map<std::string,std::string> p={{",","，"},{".","。"},{"?","？"},{"!","！"},{":","："},{";","；"},{"(","（"},{")","）"},{"[","【"},{"]","】"},{"<","《"},{">","》"},{"\\","、"},{"^","……"},{"`","·"}};
         auto f=p.find(s);return f==p.end()?s:f->second;
     }
+    bool rescueFile(const std::string& prefix,const std::string& bytes){
+        for(int i=1;i<=999;++i){
+            const auto path=libraryRoot/(prefix+std::to_string(i)+".md");
+            if(reservedName(path))continue;
+            std::string error;
+            if(!createFileExclusive(path.string(),bytes,error)){
+                if(errno==EEXIST)continue;
+                return false;
+            }
+            try{return DocumentStore(path.string()).original()==bytes;}
+            catch(...){return false;}
+        }
+        return false;
+    }
+    bool persistExit(bool forced){
+        if(exitResult)return *exitResult;
+#ifdef KWRITER_HEADLESS
+        if(failWrites)return false;
+#endif
+        const bool saved=save();
+        const bool pending=!inputField()&&!raw.empty();
+        if(saved&&(!pending||writeRecovery())){exitResult=true;return true;}
+        if(!forced){
+            status="保存失败，请重试或在文稿工具中另存";
+            return false;
+        }
+        if(!saved&&!rescuedBody)rescuedBody=rescueFile("救援稿-",doc.text());
+        if((saved||rescuedBody)&&(!pending||rescueFile("待选编码-",raw))){
+            std::cerr<<"Rescue copy verified\n";
+            exitResult=true;
+            return true;
+        }
+        return false;
+    }
     bool save(){lastSave=Clock::now();
         PowerSpan timer(display.power.active()&&modified?&display.power.counters.saveUs:nullptr);
         if(modified&&!store.save(doc.text())){saveBlocked=true;status="保存失败，另存 Ctrl+Shift+S";writeRecovery();return false;}
@@ -3479,7 +3526,7 @@ private:
             status="恢复稿过大，请重连键盘";return false;
         }
         if(!inputField()&&bytes.size()+raw.size()<=1024*1024)bytes.insert(doc.caret(),raw);
-        if(!store.recovery(bytes)){status="恢复稿写入失败，另存 Ctrl+Shift+S";return false;}
+        if(!store.recovery(bytes,recoveryBytes)){status="恢复稿写入失败，另存 Ctrl+Shift+S";return false;}
         recoveryBytes=std::move(bytes);recoveryDirty=false;return true;
     }
     int candidateHeight()const{return 2*bodyLh()+16;}
@@ -4162,7 +4209,10 @@ int main(int argc,char** argv){
                     if(stale)gesture.startUs=1;
                     app.touch(gesture);display.flush();continue;
                 }
-                if(line=="Disconnect"){app.devices(physical=false,touch);continue;}
+                if(line=="FailWrites"||line=="WritesOK"){app.simulateFailure(line=="FailWrites");continue;}
+                if(line.rfind("Retry",0)==0){app.tick(Clock::now()+std::chrono::seconds(std::stoi(line.substr(5))));continue;}
+                if(line=="AfterFiveMinutes"){app.tick(Clock::now()+std::chrono::minutes(5));continue;}
+                if(line=="Disconnect"){app.devices(physical=false,touch);app.tick();continue;}
                 if(line=="Reconnect"){app.devices(physical=true,touch);continue;}
                 if(line=="TouchLost"){app.devices(physical,touch=false);app.tick();continue;}
                 if(line=="TouchFound"){app.devices(physical,touch=true);continue;}
@@ -4247,6 +4297,7 @@ int main(int argc,char** argv){
             for(const auto& key:keys){if(app.quit||signalled)break;app.event(key);}
             for(const auto& gesture:batch.gestures){if(app.quit||signalled)break;app.touch(gesture);}
             if(app.quit||signalled)break;
+            if(app.retryDevices())rescan=true;
             if(rescan){retries=4;retryAt=Clock::now();}
             if(retries&&Clock::now()>=retryAt){
                 keyboard.attach();

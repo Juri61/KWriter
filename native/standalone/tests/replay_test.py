@@ -47,6 +47,19 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
          'TapTarget choice-prev','TapTarget candidate0','TapTarget key-Language','TapTarget key-Shift',
          'TapTarget key-a','TapTarget key-Shift','TapTarget key-Backspace'],*compact)
     assert touch_file.read_text()=='你好'
+    lost=root/'lost.md'
+    result=run(['Shift+a','Disconnect','TouchLost','Shift+b'],'--file',str(lost))
+    assert lost.read_text()=='A' and 'Exit: no input' in result.stderr
+    run(['TouchLost','Shift+b'],'--file',str(lost))
+    assert lost.read_text()=='AB'
+    run(['n','i','Disconnect','AfterFiveMinutes','Reconnect','h','a','o','Space'],'--file',str(lost))
+    assert lost.read_text()=='AB你好'
+    result=run(['Shift+c','FailWrites','Disconnect','TouchLost','Retry1','Retry3','Retry10','Retry15'],
+               '--file',str(lost),check=False)
+    assert result.returncode==1 and result.stderr.count('No input: persistence failed')==5 and 'UNSAVED' in result.stderr
+    result=run(['Shift+c','FailWrites','Disconnect','TouchLost','Retry1','TouchFound','WritesOK','AfterGrace'],
+               '--file',str(lost))
+    assert lost.read_text()=='AB你好C' and 'UNSAVED' not in result.stderr
     unplug = root / '断连.md'
     result = run(['Shift+a','Disconnect','AfterGrace','Shift+b'], '--file', str(unplug))
     assert 'Input: screen' in result.stderr and unplug.read_text()=='AB', result.stderr

@@ -168,7 +168,16 @@ bool DocumentStore::save(const std::string& text) {
     if(!atomicFile(path_,text,error_))return false;
     existed_=true;original_=text;error_.clear();return true;
 }
-bool DocumentStore::recovery(const std::string& text){return atomicFile(hidden(path_,".native-recovery"),text,error_);}
+bool DocumentStore::recovery(const std::string& text,const std::optional<std::string>& owned){
+    const auto path=hidden(path_,".native-recovery");
+    std::string prior;
+    bool exists=false;
+    if(!readFile(path,prior,exists,error_))return false;
+    if(exists&&prior==text)return true;
+    if(exists&&(!owned||prior!=*owned)){error_="unrelated recovery exists";return false;}
+    if(!atomicFile(path,text,error_))return false;
+    return readFile(path,prior,exists,error_)&&exists&&prior==text;
+}
 std::optional<std::string> DocumentStore::pendingRecovery()const{
     std::string bytes,error;bool exists=false;
     if(!readFile(hidden(path_,".native-recovery"),bytes,exists,error))throw std::runtime_error("cannot inspect recovery: "+error);

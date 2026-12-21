@@ -11,7 +11,7 @@ public:
     const std::string& path()const{return path_;}
     void setPath(std::string path){path_=std::move(path);}
     bool save(const std::string& text);
-    bool recovery(const std::string& text);
+    bool recovery(const std::string& text,const std::optional<std::string>& owned);
     std::optional<std::string> pendingRecovery()const;
     void clearRecoveryIfMatches(const std::string& text);
     const std::string& error()const{return error_;}
