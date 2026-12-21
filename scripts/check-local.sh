@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -f "$out/core" "$out/input" "$out/touch_decoder" "$out/input_source" "$out/screen_keyboard"; rmdir "$out"' EXIT
 node obsidian-plugin/test.js
+node native/standalone/tests/power_csv_test.js
 python3 native/standalone/tests/launcher_test.py
 src=native/standalone
 for name in core input touch_decoder input_source screen_keyboard; do

@@ -153,11 +153,11 @@ Keyboard::Keyboard(std::string selector,bool exclusive):selector_(std::move(sele
 void Keyboard::attach() {
     if(notify_fd_<0){
         notify_fd_=inotify_init1(IN_NONBLOCK|IN_CLOEXEC);
-    if(notify_fd_<0 || inotify_add_watch(notify_fd_,"/dev/input",IN_CREATE|IN_DELETE|IN_ATTRIB|IN_MOVED_TO|IN_MOVED_FROM)<0) {
-        status_="Cannot watch /dev/input for keyboard reconnects";
-        if(notify_fd_>=0) close(notify_fd_);
-        notify_fd_=-1;
-    }
+        if(notify_fd_<0 || inotify_add_watch(notify_fd_,"/dev/input",IN_CREATE|IN_DELETE|IN_ATTRIB|IN_MOVED_TO|IN_MOVED_FROM)<0) {
+            status_="Cannot watch /dev/input for keyboard reconnects";
+            if(notify_fd_>=0) close(notify_fd_);
+            notify_fd_=-1;
+        }
     }
     if(page_fd_<0&&std::getenv("KWRITER_OASIS"))page_fd_=openPageButtons();
     if(input_fd_>=0) return;

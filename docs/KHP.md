@@ -1,3 +1,5 @@
+> 0.4.0 内测版仅使用屏幕键盘时无需安装 KHP。以下步骤仅适用于蓝牙实体键盘。
+
 # 安装 Kindle HID Passthrough
 
 Kindle HID Passthrough（简称 KHP）负责连接蓝牙键盘，KWriter 读取它传来的按键。已经能在 BTManager 连接键盘的读者可以直接安装 KWriter。

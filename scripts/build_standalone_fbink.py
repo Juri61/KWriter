@@ -43,7 +43,9 @@ def main():
             if dest.exists():dest.rmdir()
             shutil.copytree(source_dir/name,dest)
     zig=Path(shutil.which(args.zig) or args.zig).resolve();sysroot=Path(args.sysroot).resolve()
-    if not zig.is_file() or not (sysroot/'usr/include').is_dir():raise RuntimeError('Zig 0.15.2 and official kindlehf sysroot are required')
+    if not (sysroot/'usr/include').is_dir() and (sysroot/'usr/lib').is_dir() and (zig.parent/'lib/libc/include/any-linux-any/linux/input.h').is_file():
+        print('Using Zig bundled Linux headers with Kindle runtime libraries')
+    elif not zig.is_file() or not (sysroot/'usr/include').is_dir():raise RuntimeError('Zig 0.15.2 and official kindlehf sysroot are required')
     if subprocess.check_output([str(zig),'version'],text=True).strip()!='0.15.2':raise RuntimeError('expected Zig 0.15.2')
     env=os.environ.copy(); env['ZIG_LOCAL_CACHE_DIR']=str(out/'zig-cache');env['ZIG_GLOBAL_CACHE_DIR']=str(out/'zig-global-cache')
     flags=['-target','arm-linux-gnueabi.2.12' if args.legacy else 'arm-linux-gnueabihf.2.20','-mcpu=cortex_a9','--sysroot='+str(sysroot),'-std=gnu11','-Wno-unknown-warning-option','-O2','-fPIC','-fvisibility=hidden','-ffunction-sections','-fdata-sections','-ffile-prefix-map='+str(ROOT)+'=/kwriter','-ffile-prefix-map='+str(sysroot)+'=/sysroot','-DFBINK_FOR_KINDLE','-DFBINK_MINIMAL','-DFBINK_WITH_DRAW','-DFBINK_WITH_OPENTYPE','-I'+str(fb),'-I'+str(fb/'libunibreak/src')]

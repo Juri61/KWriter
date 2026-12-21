@@ -277,7 +277,7 @@ Options options(int argc,char** argv){
     Options o;for(int i=1;i<argc;i++){
         std::string key=argv[i];
         if(key=="--headless")o.headless=true;else if(key=="--line-focus")o.focus=true;else if(key=="--typewriter")o.typewriter=true;else if(key=="--recover")o.recover=true;
-        else if(key=="--probe"){std::cout<<"KWriter Native 0.3.36 | independent evdev / FBInk / Rime | no device execution verified\n";std::exit(0);}
+        else if(key=="--probe"){std::cout<<"KWriter Native 0.4.0 internal | independent evdev / FBInk / Rime | no device execution verified\n";std::exit(0);}
         else if(key=="--check-display"){
 #ifdef KWRITER_HEADLESS
             std::cerr<<"Display check requires the Kindle build\n";
@@ -508,6 +508,7 @@ public:
         typingQueued_=typing&&composing(last_)&&composing(scene);
         if(queued_&&power.active())++power.counters.merged;
         if(currentKey_)queuedKey_=currentKey_;
+        if(currentTouch)queuedTouch=currentTouch;
         if(o_.refresh&&typing&&composing(scene)){
             const auto now=currentKey_?currentKey_:micros();
             if(lastSpelling_&&now>=lastSpelling_&&now-lastSpelling_<400000){
@@ -535,7 +536,16 @@ public:
         }
         if(composing(*queued_))nextTyping_=now+std::chrono::milliseconds(o_.refresh==0?10:o_.refresh==1?(rapid_?28:16):16);
         PowerSpan timer(power.active()?&power.counters.drawUs:nullptr);
+        const auto changedChoice=[&](const Scene& a,const Scene& b){
+            for(const auto& e:a)if(e.id=="pre"||e.id.rfind("candidate",0)==0||e.id=="choice-page"){
+                if(std::find(b.begin(),b.end(),e)==b.end())return true;
+            }
+            return false;
+        };
+        const bool changed=changedChoice(last_,*queued_)||changedChoice(*queued_,last_);
         present(*queued_,cleanQueued_,true,scrollQueued_);
+        if(changed)shownCandidates=micros();
+        queuedTouch=0;
         if(!scrollQueued_.empty())nextScroll_=now+std::chrono::milliseconds(135);
         queuedKey_=0;
         queued_.reset();
@@ -597,11 +607,19 @@ public:
         (void)first;
 #endif
     }
-    void metrics()const{std::cerr<<"render_updates="<<updates_<<" requested_pixels="<<pixels_<<" quality_passes="<<quality_<<" clean_passes="<<cleanPasses_<<" width_cache="<<widths_.size()<<"\n";}
+    int keyboardY=0;
+    uint64_t keyboardPixels=0,shownCandidates=0;
+    uint64_t currentTouch=0,queuedTouch=0;
+    void metrics()const{std::cerr<<"keyboard_refresh_pixels="<<keyboardPixels<<" render_updates="<<updates_<<" requested_pixels="<<pixels_<<" quality_passes="<<quality_<<" clean_passes="<<cleanPasses_<<" width_cache="<<widths_.size()<<"\n";}
 private:
     void count(Rect d,bool candidate=false,bool scroll=false){
         const auto area=uint64_t(d.width)*uint64_t(d.height);
         ++updates_;pixels_+=area;
+        if(keyboardY){
+            auto overlap=uint64_t(d.width)*std::max(0,d.y+d.height-std::max(keyboardY,d.y));
+            keyboardPixels+=overlap;
+            if(power.active())power.counters.keyboardPixels+=overlap;
+        }
         if(power.active()){
             ++power.counters.updates;
             power.counters.pixels+=area;
@@ -633,12 +651,12 @@ private:
                 for(size_t i=0;i<text.size();){
                     const auto length=scalarSize(text,i);
                     if(!length)return bounds.width;
-                    width+=measure(text.substr(i,length),true);
+                    width+=measure(text.substr(i,length),after.bodyFont);
                     i+=length;
                 }
                 return width;
             };
-            bounds.width=std::min(bounds.width,o_.fontPx+
+            bounds.width=std::min(bounds.width,(after.bodyFont?o_.fontPx:o_.interfacePx())+
                 std::max(textWidth(before.text),textWidth(after.text)));
             return bounds;
         }
@@ -843,8 +861,10 @@ private:
             if(power.active()){
                 power.counters.wave(mode,d.width,d.height);
                 if(queuedKey_)power.counters.dispatch.add(micros()-queuedKey_);
+                const auto now=micros();
+                if(queuedTouch&&queuedTouch<=now)power.counters.touch.add(now-queuedTouch);
             }
-            queuedKey_=0;
+            queuedTouch=queuedKey_=0;
 #ifndef KWRITER_HEADLESS
             if(fb_){
                 const int wait=soft&&!settle?KW_FBINK_DEFER:(candidate||(restorePopup&&body))&&!clean?KW_FBINK_WAIT_SUBMISSION:0;
@@ -1233,7 +1253,7 @@ public:
             if(inputField()){field.undo();paint();return;}
             e.key="z";e.ctrl=true;
         }else if(key=="Menu"){
-            if(inputField()){input.panelVisible=false;paint();return;}
+            if(inputField()){e.key="Escape";event(e);return;}
             e.key="p";e.ctrl=true;
         }else if(key.size()==1){
             e.text=key;
@@ -1254,19 +1274,25 @@ public:
         };
         const auto id=target(start);
         const auto stamp=uint64_t(gesture.startUs);
-        if(stamp&&stamp<layoutSince)return;
+        auto cancel=[&]{if(display.power.active())++display.power.counters.cancelled;};
+        Display::KeyScope touchScope{display.currentTouch};
+        if(display.power.active()&&gesture.releaseUs>0)display.currentTouch=uint64_t(gesture.releaseUs);
+        if(stamp&&stamp<layoutSince)return cancel();
         if(expanded()&&py(start.y)>=board.candidates.y+board.candidates.height){
             const auto key=board.hit(px(start.x),py(start.y));
             auto same=[&](kw::TouchPoint p){return board.hit(px(p.x),py(p.y))==key;};
-            if(!key.empty()&&same(end)&&same(screenPoint(gesture.min))&&same(screenPoint(gesture.max)))
+            if(!key.empty()&&same(end)&&same(screenPoint(gesture.min))&&same(screenPoint(gesture.max))){
+                if(display.power.active())++display.power.counters.touchKeys;
                 screenKey(key);
+            }else cancel();
             return;
         }
         if(!gesture.moved){
-            if(id!=target(end))return;
-            if(id.rfind("candidate",0)==0||id.rfind("choice-",0)==0){
+            if(id!=target(end)||id!=target(screenPoint(gesture.min))||id!=target(screenPoint(gesture.max)))return cancel();
+            if((expanded()&&py(start.y)>=board.candidates.y)||id.rfind("candidate",0)==0||id.rfind("choice-",0)==0){
                 display.flush(true);
-                if(stamp&&stamp<candidatesSince)return;
+                if(stamp&&stamp<display.shownCandidates)return cancel();
+                if(display.power.active()&&id.rfind("candidate",0)==0)++display.power.counters.candidateTaps;
             }
             tap(start);return;
         }
@@ -1302,11 +1328,17 @@ public:
         }
         if(id=="interface-size"&&(view==View::Editor||view==View::Library)){cycleInterfaceSize();return;}
         auto press=[&](const std::string& key){kw::KeyEvent e;e.key=key;e.pressed=true;event(e);};
+        if(id.rfind("digit-",0)==0){
+            kw::KeyEvent key;key.pressed=true;key.key=key.text=id.substr(6);event(key);return;
+        }
+        if(id=="nav-backspace"){press("Backspace");return;}
         if(id=="nav-prev"){press("PageUp");return;}
         if(id=="nav-next"){press("PageDown");return;}
         if(id=="nav-back"){press("Escape");return;}
         if(id=="nav-copy"){press("c");return;}
-        if(id=="nav-confirm"){press("Enter");return;}
+        if(id=="nav-confirm"){press(view==View::MoveDocument?"Space":"Enter");return;}
+        if(id=="save-retry"){if(save())flashStatus("正文已保存");paint();return;}
+        if(id=="save-copy"){beginNew(true);paint();return;}
         if(id=="nav-exit"){kw::KeyEvent e;e.key="q";e.ctrl=e.pressed=true;event(e);return;}
         if(screenMode()&&view==View::Recover&&id=="window-footer")return;
         if(view==View::Position&&id=="window-row-1"){press(sx<o.width/2?"Down":"Up");return;}
@@ -1439,6 +1471,7 @@ public:
         awaitingBattery=!stop&&!first&&battery.deadline()!=Clock::time_point::max();
         if(awaitingBattery)return;
         display.driverStats(first);
+        log.source=int(input.source);
         log.policy=o.refresh;log.fixed=o.fixed;
         log.sample(Clock::now(),battery.recent(),battery.capacityPath(),
                    uint64_t(o.width)*o.height,english?2:int(o.scheme),stop,battery.fullCharge(),battery.designCapacity());
@@ -2912,6 +2945,12 @@ private:
             frame.push_back({i==batchRow?"batch-add":!lan.batchOnly&&i==batchRow+1?"batch-folder":i==toggle?"receive-toggle":i==inboxRow?"inbox-open":i+1==lines.size()?"window-footer":"export-"+std::to_string(i),
                              std::move(fitted),{x+16,y+qrHeight+10+int(i+1)*row,width-32,row},0,255,false});
         }
+        if(screenMode()){
+            const auto area=frame.back().box;
+            frame.pop_back();
+            button(frame,"nav-confirm","停止共享",{area.x,area.y,area.width/2,area.height});
+            button(frame,"nav-back","返回",{area.x+area.width/2,area.y,area.width/2,area.height});
+        }
         display.queue(std::move(frame),clean);
     }
     void copyRecovery(){
@@ -3428,7 +3467,11 @@ private:
             auto nav=[&](int n,int count,const char* id,const char* label){
                 button(frame,id,label,{n*o.width/count,o.height-bar,o.width/count,bar});
             };
-            if(view==View::Recover){
+            if(view==View::Goal){
+                for(int n=0;n<10;++n)button(frame,"digit-"+std::to_string(n),std::to_string(n),
+                    {n*o.width/10,o.height-2*bar,o.width/10,bar});
+                nav(0,3,"nav-back","取消");nav(1,3,"nav-backspace","退格");nav(2,3,"nav-confirm","保存");
+            }else if(view==View::Recover){
                 nav(0,3,"nav-copy","另存副本");nav(1,3,"nav-confirm","恢复");nav(2,3,"nav-back","返回");
             }else if(inputField()){
                 nav(0,3,"nav-back","取消");nav(1,3,"expand","键盘");nav(2,3,"nav-confirm","确认");
@@ -3481,6 +3524,7 @@ private:
         const bool pending=!inputField()&&!raw.empty();
         if(saved&&(!pending||writeRecovery())){exitResult=true;return true;}
         if(!forced){
+            if(view==View::Commands||view==View::Library)view=View::Editor;
             status="保存失败，请重试或在文稿工具中另存";
             return false;
         }
@@ -3972,9 +4016,7 @@ private:
         }
         display.queue(std::move(frame),clean);
     }
-    uint64_t layoutSince=0,candidatesSince=0;
-    std::string previousRaw;
-    int previousPage=0;
+    uint64_t layoutSince=0;
     unsigned previousRotation=0;
     bool wasExpanded=false,wasSymbols=false,wasShift=false;
     KeyboardLayout board;
@@ -4000,9 +4042,6 @@ private:
             layoutSince=Display::micros();
             previousRotation=display.touchRotation();
         }
-        if(previousRaw!=raw||previousPage!=candidatePages.back()){
-            candidatesSince=Display::micros();previousRaw=raw;previousPage=candidatePages.back();
-        }
         if(previousView!=view){
             previousView=view;
             if(screenMode())input.panelVisible=true;
@@ -4011,7 +4050,12 @@ private:
         wasExpanded=expanded();wasSymbols=symbols;wasShift=shiftOnce;
         if(expanded()){
             board=keyboardLayout(o.width,o.height,lh(),bodyLh(),symbols,shiftOnce,directInput(),inputField(),!raw.empty(),distractionFree);
+            if(board.bottom-board.top<2*bodyLh()){
+                input.panelVisible=false;
+                flashStatus("空间不足，请缩小字号");
+            }
         }else if(!board.keys.empty())board={};
+        display.keyboardY=expanded()?board.candidates.y+board.candidates.height:0;
         if(view!=View::Editor)focusTimer.pause(Clock::now());
         if(view!=View::Editor)browseOrigin.reset();
         if(view!=View::Editor||!o.focus||!typewriter)lastFocusOrigin.reset();
@@ -4027,7 +4071,8 @@ private:
             return;
         }
         const bool showFooter=!distractionFree||!status.empty()||!transientStatus.empty()||input.source==kw::InputSource::NoInput;
-        const int top=expanded()?board.top:distractionFree?pad:pad+rowh+14;
+        const bool retrySave=screenMode()&&view==View::Editor&&saveBlocked&&raw.empty();
+        const int top=retrySave?rowh+12:expanded()?(distractionFree&&(!status.empty()||!transientStatus.empty())?rowh:board.top):distractionFree?pad:pad+rowh+14;
         const int footerTop=h-pad-rowh-8;
         const size_t current=layout.caretRow(doc.caret());
         // Keep the body viewport independent of composition and caret movement.
@@ -4045,7 +4090,12 @@ private:
         auto initial=std::lower_bound(bodyOffsets.begin(),bodyOffsets.end(),origin);
         const size_t first=size_t(initial-bodyOffsets.begin());
         Scene frame;auto add=[&](std::string id,std::string text,Rect box,int fg=0,int bg=255,bool border=false,bool bold=false,bool body=false){box=clamp(box,screen);if(!box.empty())frame.push_back({std::move(id),std::move(text),box,fg,bg,border,bold,body});};
-        if(expanded()&&!distractionFree){
+        if(retrySave){
+            button(frame,"save-retry","保存失败 · 重试",{0,0,w/2,top});
+            button(frame,"save-copy","另存副本",{w/2,0,w-w/2,top});
+        }else if(expanded()&&distractionFree&&(!status.empty()||!transientStatus.empty())){
+            add("title",layoutText(status.empty()?transientStatus:status,w-2*pad,measure()).rows.front().text,{pad,0,w-2*pad,rowh});
+        }else if(expanded()&&!distractionFree){
             const auto title=std::filesystem::path(o.file).stem().string();
             const auto message=!status.empty()?status:!transientStatus.empty()?transientStatus:title+(modified?"  ·  待保存":"  ·  已保存");
             add("title",layoutText(message,w-2*pad,measure()).rows.front().text,{pad,std::max(0,(top-rowh)/2),w-2*pad,rowh});
@@ -4129,7 +4179,9 @@ private:
         if(screenMode()&&view==View::Editor&&!expanded()){
             button(frame,"expand","键盘",{w-5*rowh,h-rowh-14,5*rowh-12,rowh+10});
             button(frame,"footer-menu","菜单",{12,h-rowh-14,5*rowh-12,rowh+10});
-            if(!transientStatus.empty())add("footer",transientStatus,{5*rowh,h-rowh-8,w-10*rowh,rowh});
+            if(!status.empty()||!transientStatus.empty())
+                add("footer",layoutText(status.empty()?transientStatus:status,w-10*rowh,measure()).rows.front().text,
+                    {5*rowh,h-rowh-8,w-10*rowh,rowh});
         }else if(showFooter&&!expanded()){
             add("bottomRule","",{pad,footerTop+5,w-48,1},0,136);
             const int y=h-pad-rowh;
@@ -4207,9 +4259,10 @@ int main(int argc,char** argv){
                     const bool stale=line[0]=='S';
                     const auto point=display.center(line.substr(stale?9:10));
                     kw::TouchGesture gesture{point,point,false};
-                    if(stale)gesture.startUs=1;
+                    if(stale)gesture.startUs=display.shownCandidates-1;
                     app.touch(gesture);display.flush();continue;
                 }
+                if(line=="ResetDamage"){display.flush(true);display.quality();display.keyboardPixels=0;continue;}
                 if(line=="FailWrites"||line=="WritesOK"){app.simulateFailure(line=="FailWrites");continue;}
                 if(line.rfind("Retry",0)==0){app.tick(Clock::now()+std::chrono::seconds(std::stoi(line.substr(5))));continue;}
                 if(line=="AfterFiveMinutes"){app.tick(Clock::now()+std::chrono::minutes(5));continue;}
@@ -4300,6 +4353,7 @@ int main(int argc,char** argv){
             }
             if(signalled)break;
             for(const auto& key:keys){if(app.quit||signalled)break;app.event(key);}
+            if(display.power.active())display.power.counters.cancelled+=batch.cancelled;
             for(const auto& gesture:batch.gestures){if(app.quit||signalled)break;app.touch(gesture);}
             if(app.quit||signalled)break;
             if(app.retryDevices())rescan=true;

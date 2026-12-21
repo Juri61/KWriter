@@ -60,6 +60,40 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     result=run(['Shift+c','FailWrites','Disconnect','TouchLost','Retry1','TouchFound','WritesOK','AfterGrace'],
                '--file',str(lost))
     assert lost.read_text()=='AB你好C' and 'UNSAVED' not in result.stderr
+    # Measure only the steady layer after activating the keyboard.
+    measured=root/'steady.md'
+    result=run(['Disconnect','TapTarget key-Language','ResetDamage',*['TapTarget key-a']*100],
+               '--file',str(measured))
+    assert measured.read_text()=='a'*100 and 'keyboard_refresh_pixels=0 ' in result.stderr,result.stderr
+    # Page two selection uses the page that was actually painted.
+    for style in ('touch','physical'):
+        events=['Disconnect','TapTarget key-n','TapTarget key-i','TapTarget choice-next',
+                'StaleTap candidate0','TapTarget candidate0'] if style=='touch' else ['n','i','PageDown','1']
+        run(events,'--file',str(root/(style+'.md')),'--rime-user',str(root/(style+'-ime')))
+    assert (root/'touch.md').read_bytes()==(root/'physical.md').read_bytes()
+    # A directory at the backup path forces an actual atomic-save failure.
+    rescue=root/'rescue.md'
+    rescue.write_text('原')
+    (root/'.rescue.md.native-backup').mkdir()
+    (root/'救援稿-1.md').write_text('已有')
+    result=run(['Shift+a','Disconnect','TouchLost'],'--file',str(rescue))
+    assert 'Rescue copy verified' in result.stderr and rescue.read_text()=='原'
+    assert (root/'救援稿-1.md').read_text()=='已有' and (root/'救援稿-2.md').read_text()=='原A'
+    assert (root/'.rescue.md.native-recovery').read_text()=='原A'
+    for w,h in [(600,800),(800,600),(1072,1448),(1448,1072)]:
+        for font in [28,42,64]:
+            last=root/'long-screen.md'
+            last.write_text('测试文字。\n'*99)
+            run(['Disconnect',*['TapTarget key-'+ch for ch in 'zhonghuarenmingongheguo']],
+                '--file',str(last),'--width',str(w),'--height',str(h),'--font-px',str(font),'--preview',str(preview))
+            items={e.get('data-id'):e for e in ET.parse(preview).getroot() if e.get('data-id')}
+            caret=items['caret']
+            assert int(caret.get('y'))+int(caret.get('height'))<=int(items['panel'].get('y'))
+            assert 'key-Enter' in items
+            for box in items.values():
+                assert int(box.get('x'))+int(box.get('width'))<=w and int(box.get('y'))+int(box.get('height'))<=h
+            (root/'.long-screen.md.native-recovery').unlink(missing_ok=True)
+    print('Touch replay: six schemes, page selection, 100 static keys, 12 viewport cases and rescue PASS')
     unplug = root / '断连.md'
     result = run(['Shift+a','Disconnect','AfterGrace','Shift+b'], '--file', str(unplug))
     assert 'Input: screen' in result.stderr and unplug.read_text()=='AB', result.stderr
@@ -74,6 +108,8 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     blocked.write_text('x'*(1024*1024-1))
     result = run(['n','i','Disconnect','AfterGrace','Reconnect','Escape','Shift+b'], '--file', str(blocked), check=False)
     assert 'Input: physical' in result.stderr and blocked.read_text().count('B')==1, result.stderr
+    result=run(['n','i','Disconnect','TouchLost'],'--file',str(blocked))
+    assert 'Rescue copy verified' in result.stderr and (root/'待选编码-1.md').read_text()=='ni'
 
     run([*'nihao', 'Space', 'Shift+m', 'a', 'c', ',', 'Ctrl+s'])
     assert doc.read_text() == '你好Mac，'
@@ -727,6 +763,7 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert all(None not in r and int(r['probe_us'])>=0 for r in rows)
     assert all(rows[0][key]=='' for key in ('cpu0_avg_khz','cpu0_idle_state_us_entries','wifi_events','bt_wakeup_count','bt_irqs'))
     assert [r['battery_pct'] for r in rows]==['84','82']
+    assert rows[-1]['touch_to_request_p95_us']=='' and rows[-1]['touch_keys']=='0'
     assert int(rows[-1]['saves'])==1 and int(rows[-1]['keys'])>=6
     assert int(rows[-1]['candidate_pixels'])>0 and int(rows[-1]['ime_us'])>0
     sample=rows[-1]
@@ -740,6 +777,15 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert '你好' not in str(rows) and 'nihao' not in str(rows)
     run(['Ctrl+j','d'],*diagnostic)
     assert len(list(power_dir.glob('*.csv')))==2
+    touch_log=root/'touch-power'
+    touch_log.mkdir()
+    run(['Ctrl+j','d','Enter','Disconnect',*['TapTarget key-'+ch for ch in 'nihao'],
+         'TapTarget candidate0'],'--preferences',str(touch_log/'options'),'--file',str(root/'log.md'))
+    with next(touch_log.glob('*.csv')).open() as log:
+        sample=list(csv.DictReader(log))[-1]
+    assert sample['touch_keys']=='5' and sample['candidate_taps']=='1' and sample['input_source']=='1'
+    assert sample['touch_to_request_samples']=='0' and sample['touch_to_request_p95_us']==''
+    assert int(sample['keyboard_pixels'])>0
     modes=root/'count-history' 
     doc.write_text('')
     mode_args=('--count-setting',str(setting),'--preferences',str(modes),'--preview',str(stats))

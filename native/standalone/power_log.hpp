@@ -41,7 +41,8 @@ struct TimingBins {
 };
 struct PowerCounters {
     uint64_t reordered=0,slash=0,question=0,del=0,back=0,decimal=0,modifiedSpecial=0;
-    TimingBins interval,queue,dispatch;
+    TimingBins interval,queue,dispatch,touch;
+    uint64_t touchKeys=0,cancelled=0,candidateTaps=0,keyboardPixels=0;
     kw_fbink_timing timing{};
     uint64_t idlePixels=0,idleCount=0,partial=0,panelBudget=0,partialPixels=0,settles=0;
     uint64_t keys=0,wakes=0,updates=0,pixels=0,panelPixels=0,scrollPixels=0,quality=0,clean=0;
@@ -119,6 +120,7 @@ class PowerLog {
     }
 public:
     PowerCounters counters;
+    int source=0;
     int policy=1;bool fixed=false;
     PowerLog()=default;
     PowerLog(const PowerLog&)=delete;
@@ -156,7 +158,7 @@ public:
         const auto& c=counters;
         std::ostringstream row;
         if(first)row<<"event,elapsed_ms,interval_ms,battery_pct,status,current_now,voltage_now,charge_now,system_cpu_pct,app_cpu_us,keys,poll_returns,refreshes,pixels,screen_area,candidate_pixels,scroll_pixels,quality,clean,saves,saved_bytes,save_us,ime_us,draw_us,input_mode,reference_uah,reference_source"<<PowerProbe::columns
-           <<",refresh_policy,fixed_row,merged_frames,panel_open,panel_update,panel_close,driver_us,submission_wait_us,paint_us,key_p50_us,key_p95_us,key_max_us,auto_count,auto_pixels,du_count,du_pixels,gc16_count,gc16_pixels,flash_count,flash_pixels,gl16_count,gl16_pixels,net_uah_per_1000_keys,interval_samples,interval_p50_us,interval_p95_us,interval_max_us,queue_samples,queue_p50_us,queue_p95_us,queue_max_us,key_to_request_samples,key_to_request_p50_us,key_to_request_p95_us,key_to_request_max_us,wait_samples,wait_p50_us,wait_p95_us,wait_max_us,wait_over_100ms,wait_over_200ms,deferred_waits,wait_errors,wave_fallbacks,idle_pixels,idle_count,panel_partial_count,panel_partial_pixels,panel_full_equivalent_pixels,panel_settles,auto_driver_us,auto_accepted,du_driver_us,du_accepted,gc16_driver_us,gc16_accepted,flash_driver_us,flash_accepted,gl16_driver_us,gl16_accepted,modifier_reordered,slash_keys,question_decoded,delete_decoded,backspace_decoded,keypad_decimal,modified_special\n";
+           <<",refresh_policy,fixed_row,merged_frames,panel_open,panel_update,panel_close,driver_us,submission_wait_us,paint_us,key_p50_us,key_p95_us,key_max_us,auto_count,auto_pixels,du_count,du_pixels,gc16_count,gc16_pixels,flash_count,flash_pixels,gl16_count,gl16_pixels,net_uah_per_1000_keys,interval_samples,interval_p50_us,interval_p95_us,interval_max_us,queue_samples,queue_p50_us,queue_p95_us,queue_max_us,key_to_request_samples,key_to_request_p50_us,key_to_request_p95_us,key_to_request_max_us,wait_samples,wait_p50_us,wait_p95_us,wait_max_us,wait_over_100ms,wait_over_200ms,deferred_waits,wait_errors,wave_fallbacks,idle_pixels,idle_count,panel_partial_count,panel_partial_pixels,panel_full_equivalent_pixels,panel_settles,auto_driver_us,auto_accepted,du_driver_us,du_accepted,gc16_driver_us,gc16_accepted,flash_driver_us,flash_accepted,gl16_driver_us,gl16_accepted,modifier_reordered,slash_keys,question_decoded,delete_decoded,backspace_decoded,keypad_decimal,modified_special,input_source,touch_keys,touch_cancelled,candidate_taps,keyboard_pixels,touch_to_request_samples,touch_to_request_p50_us,touch_to_request_p95_us,touch_to_request_max_us\n";
         auto ms=[](Clock::duration d){return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();};
         row<<(first?"start":stop?"stop":"sample")<<','<<ms(now-start)<<','<<ms(now-last)<<',';
         if(percent)row<<*percent;
@@ -182,6 +184,8 @@ public:
            <<','<<c.idlePixels<<','<<c.idleCount<<','<<c.partial<<','<<c.partialPixels<<','<<c.panelBudget<<','<<c.settles;
         for(int i=0;i<5;++i)row<<','<<t.wave_ns[i]/1000<<','<<t.wave_count[i];
         row<<','<<c.reordered<<','<<c.slash<<','<<c.question<<','<<c.del<<','<<c.back<<','<<c.decimal<<','<<c.modifiedSpecial;
+        row<<','<<source<<','<<c.touchKeys<<','<<c.cancelled<<','<<c.candidateTaps<<','<<c.keyboardPixels;
+        TimingBins::append(row,c.touch.bins,c.touch.maximum);
         previousCharge=charge;
         row<<'\n';
         const auto data=row.str();

@@ -54,7 +54,7 @@ KeyboardLayout keyboardLayout(int w,int h,int ui,int body,bool symbols,bool shif
     y+=row;
     const bool cancel=field||composing;
     const int count=cancel?6:5;
-    add("Menu","菜单",0,1,count,tools);
+    add("Menu",field?"返回":"菜单",0,1,count,tools);
     add("Left","←",1,2,count,tools);
     add("Right","→",2,3,count,tools);
     add("Undo","撤销",3,4,count,tools);

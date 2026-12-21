@@ -54,6 +54,11 @@ function metrics(rows,columns){
    fields.push([mode.toUpperCase()+' 次',r=>r[mode+'_count']],[mode.toUpperCase()+' 面积（屏）',r=>r[mode+'_pixels']/r.screen_area]);
   }
  }
+ if(columns.includes('touch_keys')){
+  fields.push(['输入来源 0实体 1屏幕 2无',r=>r.input_source],['触键',r=>r.touch_keys],
+   ['取消触点',r=>r.touch_cancelled],['候选点选',r=>r.candidate_taps],['键盘区域像素',r=>r.keyboard_pixels],
+   ['触摸至请求样本',r=>r.touch_to_request_samples],['触摸至请求 P95 ms',r=>r.touch_to_request_p95_us/1000]);
+ }
  if(columns.includes('modifier_reordered')){
   fields.push(['同报告修饰键后到',r=>r.modifier_reordered],['斜杠键',r=>r.slash_keys],['识别问号',r=>r.question_decoded],
    ['识别 Delete',r=>r.delete_decoded],['识别退格',r=>r.backspace_decoded],['小键盘小数点',r=>r.keypad_decimal],['带 Ctrl 或 Alt',r=>r.modified_special]);
