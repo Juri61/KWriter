@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core.hpp"
 #include "scene.hpp"
+#include "screen_keyboard.hpp"
 #include "rime_client.hpp"
 #include "document_store.hpp"
 #include "input_evdev.hpp"
@@ -720,7 +721,7 @@ private:
             if(!body.empty())damage.push_back(body);
         }
         const auto oldPanel=panelBox(last_),panel=panelBox(scene);
-        const bool dock=o_.fixed&&o_.refresh&&panel.width==o_.width-20&&panel.x==10;
+        const bool dock=o_.refresh&&std::any_of(scene.begin(),scene.end(),[](const auto& e){return e.id=="dock-rule";});
         const bool stable=!clean&&!panel.empty()&&(scrollBand.empty()||dock)&&panel.x==oldPanel.x&&
             panel.y==oldPanel.y&&panel.width==oldPanel.width&&panel.height==oldPanel.height;
         // Only reuse the opaque backing if every change is strictly inside
@@ -3254,7 +3255,7 @@ private:
             frame.push_back({"batch-confirm",caption,{x+12+(final?0:half),top,half-4,rowh}});
         };
         const int h=(int(rows.size()+footer.size())+1)*rowh+16;
-        const int y=workspace?24:inputField()?std::max(24,(o.height-h)/4):(o.height-h)/2;
+        const int y=expanded()?std::max(2,(board.bottom-h)/2):workspace?24:inputField()?std::max(24,(o.height-h)/4):(o.height-h)/2;
         auto line=[&](std::string id,const std::string& text,int top,int fg=0,int bg=255){
             auto fitted=layoutText(text,inner-8,measure()).rows.front().text;
             frame.push_back({std::move(id),std::move(fitted),{x+12,top,inner,rowh},fg,bg,false});
@@ -3341,7 +3342,7 @@ private:
             auto fieldLayout=layoutText(field.text(),inner-8,measure());
             int caretX=x+12+std::min(fieldLayout.caretX(field.caret()),inner-8);
             frame.push_back({"field-caret","",{caretX,y+8+rowh,2,rowh-6},0,0,false});
-            if(!raw.empty())paintCandidates(frame,caretX,y+8+rowh,24,o.height-24);
+            if(!screenMode()&&!raw.empty())paintCandidates(frame,caretX,y+8+rowh,24,o.height-24);
         }
     }
     std::string punctuation(const std::string& s)const{
@@ -3397,37 +3398,39 @@ private:
     }
     int candidateHeight()const{return 2*bodyLh()+16;}
     void paintCandidates(Scene& frame,int caretX,int caretY,int top,int bottom,bool docked=false){
-        const int w=o.width,rowh=bodyLh();
+        const bool touchPanel=expanded();
+        const int w=o.width,rowh=touchPanel?(board.candidates.height-8)/2:bodyLh();
+        const auto metrics=touchPanel?measure():bodyMeasure();
         const Rect screen{0,0,o.width,o.height};
         auto add=[&](std::string id,std::string text,Rect box,int fg=0,int bg=255,bool border=false){
             box=clamp(box,screen);
-            if(!box.empty())frame.push_back({std::move(id),std::move(text),box,fg,bg,border,false,true});
+            if(!box.empty())frame.push_back({std::move(id),std::move(text),box,fg,bg,border,false,!touchPanel});
         };
         const int inset=o.compact()?10:24;
-        const bool strip=docked&&o.refresh;
+        const bool strip=touchPanel||(docked&&o.refresh);
         const int paneW=strip?w-20:std::min(w-2*inset,900),inner=paneW-20;
         constexpr int maxChoices=5;
         if(!raw.empty())composition=radicalActive()?radicalPage(candidatePages.back(),maxChoices):available?rime.snapshot(candidatePages.back(),maxChoices):Composition{raw,raw,{},false};
-        const int paneH=candidateHeight();
+        const int paneH=touchPanel?board.candidates.height:candidateHeight();
         const int x=docked?10:std::clamp(caretX-10,inset,w-paneW-inset);
         const int y=docked?bottom-paneH:std::clamp(caretY+rowh<=bottom-paneH?caretY+rowh:caretY-paneH-4,top,std::max(top,bottom-paneH));
         add("panel","",{x,y,paneW,paneH},0,255,!docked);
         if(docked)add("dock-rule","",{x+10,y,paneW-20,2},0,144);
         const auto fit=[&](const std::string& text,int width){
-            auto rows=layoutText(text,std::max(1,width),bodyMeasure()).rows;
+            auto rows=layoutText(text,std::max(1,width),metrics).rows;
             if(rows.size()==1)return rows.front().text;
-            return layoutText(text,std::max(1,width-display.measure("…",true)),bodyMeasure()).rows.front().text+"…";
+            return layoutText(text,std::max(1,width-display.measure("…",!touchPanel)),metrics).rows.front().text+"…";
         };
         if(strip&&raw.empty()){
             add("pre","",{x+10,y+4,inner,rowh},68);
             return;
         }
-        const int choiceY=y+rowh+9;
+        const int choiceY=y+rowh+(touchPanel?5:9);
         int used=0,visible=0;
         for(const auto& candidate:composition.candidates){
             auto label=std::to_string(visible+1)+". "+candidate;
             if(radicalActive())label+=" "+readingHints.at(size_t(visible));
-            const auto measured=layoutText(label,inner,bodyMeasure()).rows;
+            const auto measured=layoutText(label,inner,metrics).rows;
             const int width=measured.front().width;
             // Leave space for a longer first conversion on narrow screens.
             const int minSlot=strip?std::min(144,inner/maxChoices):o.compact()?inner/(maxChoices+1):inner/maxChoices;
@@ -3446,7 +3449,7 @@ private:
         if(!visible)add("empty",radicalActive()?(raw.size()==1?"部件全拼，如 liyu":"无匹配，回车输入原文"):"回车输入原文",{x+10,choiceY,inner,rowh});
         const auto number=std::to_string(candidatePages.size());
         const int nav=std::min(inner/5,std::max(25,o.fontPx+8));
-        const int pageWidth=std::max(32,display.measure("0",true)*4+12);
+        const int pageWidth=std::max(32,display.measure("0",!touchPanel)*4+12);
         const int controls=x+10+inner-2*nav-pageWidth;
         auto spelling=composition.preedit.empty()?raw:composition.preedit;
         const int budget=controls-x-18;
@@ -3454,7 +3457,7 @@ private:
             const size_t cursor=composition.preedit.empty()?raw.size():composition.cursor;
             spelling.insert(cursor,"|");
             // Keep the insertion point visible even with a long converted prefix.
-            const auto measureGlyph=bodyMeasure();
+            const auto measureGlyph=metrics;
             const int reserve=measureGlyph("…")*2+measureGlyph("|");
             size_t start=cursor;
             int room=budget-reserve;
@@ -3470,7 +3473,7 @@ private:
         if(rime.correcting())spelling="纠错 "+spelling;
         add("pre",fit(spelling,budget),{x+10,y+4,controls-x-14,rowh},strip&&o.refresh==2?0:68);
         auto centerText=[&](const char* id,const std::string& label,int left,int width){
-            const int aligned=left+std::max(0,(width-layoutText(label,width,bodyMeasure()).rows.front().width)/2);
+            const int aligned=touchPanel?left:left+std::max(0,(width-layoutText(label,width,metrics).rows.front().width)/2);
             add(id,label,{aligned,y+4,left+width-aligned,rowh});
         };
         if(candidatePages.size()>1)centerText("choice-prev","‹",controls,nav);
@@ -3835,8 +3838,32 @@ private:
         }
         display.queue(std::move(frame),clean);
     }
+    KeyboardLayout board;
+    bool symbols=false,shiftOnce=false;
+    View previousView=View::Editor;
+    bool expanded()const{return screenMode()&&input.panelVisible&&(view==View::Editor||inputField());}
+    void button(Scene& frame,const std::string& id,std::string label,Rect box,bool border=true){
+        frame.push_back({id,"",box,0,255,border});
+        const auto fit=layoutText(label,std::max(1,box.width-4),measure()).rows.front();
+        int dx=std::max(2,(box.width-fit.width)/2);
+        frame.push_back({"decoration-"+id,fit.text,{box.x+dx,box.y+std::max(1,(box.height-lh())/2),
+                         box.width-dx-1,std::min(lh(),box.height-2)}});
+    }
+    void paintBoard(Scene& frame){
+        if(!expanded())return;
+        paintCandidates(frame,0,0,board.top,board.candidates.y+board.candidates.height,true);
+        for(const auto& key:board.keys)button(frame,"key-"+key.id,key.label,key.box);
+    }
     void paint(bool clean=false,bool zooming=false,bool typing=false){
         if(documentTrashed&&(view==View::Editor||view==View::Commands||view==View::Rotation))showLibrary();
+        if(previousView!=view){
+            previousView=view;
+            if(screenMode())input.panelVisible=true;
+            symbols=shiftOnce=false;
+        }
+        if(expanded()){
+            board=keyboardLayout(o.width,o.height,lh(),bodyLh(),symbols,shiftOnce,directInput(),inputField(),!raw.empty(),distractionFree);
+        }else if(!board.keys.empty())board={};
         if(view!=View::Editor)focusTimer.pause(Clock::now());
         if(view!=View::Editor)browseOrigin.reset();
         if(view!=View::Editor||!o.focus||!typewriter)lastFocusOrigin.reset();
@@ -3847,17 +3874,18 @@ private:
         if(view!=View::Editor&&view!=View::Commands&&view!=View::Rotation){
             Scene libraryScene;
             paintPanel(libraryScene);
+            paintBoard(libraryScene);
             display.queue(std::move(libraryScene),clean);
             return;
         }
         const bool showFooter=!distractionFree||!status.empty()||!transientStatus.empty()||input.source==kw::InputSource::NoInput;
-        const int top=distractionFree?pad:pad+rowh+14;
+        const int top=expanded()?board.top:distractionFree?pad:pad+rowh+14;
         const int footerTop=h-pad-rowh-8;
         const size_t current=layout.caretRow(doc.caret());
         // Keep the body viewport independent of composition and caret movement.
         const int dockSpace=candidateHeight()+6;
-        const bool docked=o.fixed&&footerTop-top>=bodyRow+dockSpace;
-        const int bottom=footerTop-(docked?dockSpace:0);
+        const bool docked=!expanded()&&o.fixed&&footerTop-top>=bodyRow+dockSpace;
+        const int bottom=expanded()?board.bottom:footerTop-(docked?dockSpace:0);
         const bool fixedLine=typewriter||o.fixed;
         const int target=fixedLine?std::clamp(h*o.percent/100-bodyRow/2,top,
             std::max(top,bottom-bodyRow)):bottom-bodyRow;
@@ -3869,7 +3897,12 @@ private:
         auto initial=std::lower_bound(bodyOffsets.begin(),bodyOffsets.end(),origin);
         const size_t first=size_t(initial-bodyOffsets.begin());
         Scene frame;auto add=[&](std::string id,std::string text,Rect box,int fg=0,int bg=255,bool border=false,bool bold=false,bool body=false){box=clamp(box,screen);if(!box.empty())frame.push_back({std::move(id),std::move(text),box,fg,bg,border,bold,body});};
-        if(!distractionFree){
+        if(expanded()&&!distractionFree){
+            const auto title=std::filesystem::path(o.file).stem().string();
+            const auto message=!status.empty()?status:!transientStatus.empty()?transientStatus:title+(modified?"  ·  待保存":"  ·  已保存");
+            add("title",layoutText(message,w-2*pad,measure()).rows.front().text,{pad,std::max(0,(top-rowh)/2),w-2*pad,rowh});
+            add("topRule","",{pad,top-2,w-2*pad,1},0,144);
+        }else if(!distractionFree){
             if(!counts)counts=countWriting(doc.text());
             const auto total=amount(*counts);
             const char* label=unit();
@@ -3945,7 +3978,11 @@ private:
             if(i==current)caretY=y;
         }
         int cx=firstBodyX+display.caretPosition(layout.rows[current],doc.caret());if(caretY>=0)add("caret","",{cx,caretY,2,o.fontPx+3},0,0);
-        if(showFooter){
+        if(screenMode()&&view==View::Editor&&!expanded()){
+            button(frame,"expand","键盘",{w-5*rowh,h-rowh-14,5*rowh-12,rowh+10});
+            button(frame,"footer-menu","菜单",{12,h-rowh-14,5*rowh-12,rowh+10});
+            if(!transientStatus.empty())add("footer",transientStatus,{5*rowh,h-rowh-8,w-10*rowh,rowh});
+        }else if(showFooter&&!expanded()){
             add("bottomRule","",{pad,footerTop+5,w-48,1},0,136);
             const int y=h-pad-rowh;
             const auto message=input.source==kw::InputSource::NoInput?"输入设备失联":!status.empty()?status:transientStatus;
@@ -3976,7 +4013,8 @@ private:
             }
         }
         if(raw.empty())resetCandidates();
-        if(view==View::Editor&&((!raw.empty()&&caretY>=0)||(raw.empty()&&docked&&o.refresh)))
+        if(expanded())paintBoard(frame);
+        else if(view==View::Editor&&((!raw.empty()&&caretY>=0)||(raw.empty()&&docked&&o.refresh)))
             paintCandidates(frame,cx,caretY,top,footerTop,docked);
         if(view==View::Commands||view==View::Rotation)paintPanel(frame);
         const bool jumped=lastFocusOrigin&&*lastFocusOrigin!=origin;

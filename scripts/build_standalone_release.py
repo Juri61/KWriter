@@ -17,7 +17,7 @@ BASE = ROOT / 'native/standalone'
 BUILD = ROOT / '.build'
 DIST = ROOT / 'dist'
 VERSION = 'KWriter-Native-0.3.36-preview'
-APP_FILES = ['app.cpp', 'core.cpp', 'scene.cpp', 'document_store.cpp', 'input_evdev.cpp', 'touch_evdev.cpp', 'rime_client.cpp', 'lan_export.cpp', 'writing_history.cpp', 'third_party/qrcodegen/qrcodegen.cpp']
+APP_FILES = ['screen_keyboard.cpp', 'app.cpp', 'core.cpp', 'scene.cpp', 'document_store.cpp', 'input_evdev.cpp', 'touch_evdev.cpp', 'rime_client.cpp', 'lan_export.cpp', 'writing_history.cpp', 'third_party/qrcodegen/qrcodegen.cpp']
 COMPILED = ('default.yaml', 'kwriter.table.bin', 'kwriter.reverse.bin',
             'kwriter_full.prism.bin', 'kwriter_sogou.prism.bin', 'kwriter_flypy.prism.bin', 'kwriter_natural.prism.bin',
             'kwriter_full.schema.yaml', 'kwriter_sogou.schema.yaml', 'kwriter_flypy.schema.yaml', 'kwriter_natural.schema.yaml',
@@ -95,7 +95,7 @@ def main():
     run(['clang', '-std=c11', '-Wall', '-Wextra', '-Werror',
          BASE / 'tests/fbink_rotation_test.c', '-o', rotation_test])
     run([rotation_test])
-    for suite, source in [('core', 'core.cpp'), ('input', 'input_evdev.cpp'), ('touch_decoder', 'touch_evdev.cpp'), ('input_source', 'input_evdev.cpp'), ('lan_expiry', 'lan_export.cpp')]:
+    for suite, source in [('core', 'core.cpp'), ('input', 'input_evdev.cpp'), ('touch_decoder', 'touch_evdev.cpp'), ('input_source', 'input_evdev.cpp'), ('screen_keyboard', 'screen_keyboard.cpp'), ('lan_expiry', 'lan_export.cpp')]:
         test = out / (suite + '-test')
         run(['clang++', *flags, BASE / source, BASE / 'tests' / (suite + '_test.cpp'), '-o', test])
         if suite != 'lan_expiry' or not options.defer_loopback:
