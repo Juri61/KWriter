@@ -1,3 +1,4 @@
+#include "input_source.hpp"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core.hpp"
 #include "scene.hpp"
@@ -1348,12 +1349,14 @@ public:
         }
         return handled;
     }
-    void keyboardChanged(bool connected){
-        keyboardConnected=connected;
-        disconnectAt=connected?Clock::time_point::max():Clock::now()+std::chrono::seconds(15);
-        std::cerr<<(connected?"Keyboard reconnected":"Keyboard disconnected; waiting for reconnect")<<'\n';
+    void devices(bool physical,bool touch){
+        if(quit||!input.update(physical,touch))return;
+        browseOrigin.reset();
+        disconnectAt=input.source==kw::InputSource::NoInput?Clock::now():Clock::time_point::max();
+        std::cerr<<"Input: "<<(screenMode()?"screen":physical?"physical":"none")<<'\n';
         paint();
     }
+    bool screenMode()const{return input.source==kw::InputSource::Screen;}
     bool awaitingBattery=false;
     void powerSample(bool stop=false,bool first=false){
         auto& log=display.power;
@@ -1443,7 +1446,7 @@ private:
         statusUntil=Clock::now()+std::chrono::seconds(3);
     }
     LanExport lan;
-    bool keyboardConnected=true;
+    kw::InputState input{kw::InputSource::Physical,false};
     Clock::time_point disconnectAt=Clock::time_point::max();
     std::optional<std::string> recoveryBytes;std::vector<int> candidatePages{0};bool english=false,available=false,latinWord=false,typewriter=false,modified=false,recoveryDirty=false;
     bool saveBlocked=false,shutDown=false;
@@ -3834,7 +3837,7 @@ private:
     }
     void paint(bool clean=false,bool zooming=false,bool typing=false){
         if(documentTrashed&&(view==View::Editor||view==View::Commands||view==View::Rotation))showLibrary();
-        if(view!=View::Editor||!keyboardConnected)focusTimer.pause(Clock::now());
+        if(view!=View::Editor)focusTimer.pause(Clock::now());
         if(view!=View::Editor)browseOrigin.reset();
         if(view!=View::Editor||!o.focus||!typewriter)lastFocusOrigin.reset();
         if(view==View::Export){paintExport(clean);return;}
@@ -3847,7 +3850,7 @@ private:
             display.queue(std::move(libraryScene),clean);
             return;
         }
-        const bool showFooter=!distractionFree||!status.empty()||!transientStatus.empty()||!keyboardConnected;
+        const bool showFooter=!distractionFree||!status.empty()||!transientStatus.empty()||input.source==kw::InputSource::NoInput;
         const int top=distractionFree?pad:pad+rowh+14;
         const int footerTop=h-pad-rowh-8;
         const size_t current=layout.caretRow(doc.caret());
@@ -3945,7 +3948,7 @@ private:
         if(showFooter){
             add("bottomRule","",{pad,footerTop+5,w-48,1},0,136);
             const int y=h-pad-rowh;
-            const auto message=!keyboardConnected?(disconnectAt==Clock::time_point::max()?"保存失败，请重连键盘":"键盘断开，15 秒内未重连将保存退出"):!status.empty()?status:transientStatus;
+            const auto message=input.source==kw::InputSource::NoInput?"输入设备失联":!status.empty()?status:transientStatus;
             if(!message.empty()){
                 add("footer",layoutText(message,w-56,measure()).rows.front().text,{pad,y,w-48,rowh});
             }else if(!distractionFree){
@@ -4006,12 +4009,17 @@ int main(int argc,char** argv){
                 if(!replayFile)throw std::runtime_error("cannot read replay");
             }
             std::istream& input=o.replay=="-"?std::cin:replayFile;
+#ifdef KWRITER_HEADLESS
+            bool physical=true,touch=true;
+#endif
             std::string line;
             while(std::getline(input,line)&&!app.quit){
                 if(line.empty()||line[0]=='#')continue;
 #ifdef KWRITER_HEADLESS
-                if(line=="Disconnect"){app.keyboardChanged(false);continue;}
-                if(line=="Reconnect"){app.keyboardChanged(true);continue;}
+                if(line=="Disconnect"){app.devices(physical=false,touch);continue;}
+                if(line=="Reconnect"){app.devices(physical=true,touch);continue;}
+                if(line=="TouchLost"){app.devices(physical,touch=false);app.tick();continue;}
+                if(line=="TouchFound"){app.devices(physical,touch=true);continue;}
                 if(line=="AfterGrace"){app.tick(Clock::now()+std::chrono::seconds(16));continue;}
                 if(line.compare(0,8,"Battery ")==0){app.simulateBattery(std::stoi(line.substr(8)));continue;}
                 if(line.compare(0,5,"Full ")==0){app.simulateFull(std::stoi(line.substr(5)));continue;}
@@ -4052,36 +4060,56 @@ int main(int argc,char** argv){
         kw::Touchscreen touchscreen;
         touchscreen.attach();
         std::cerr<<(touchscreen.descriptor()>=0?"Touchscreen detected":"No direct touchscreen detected; keyboard is available")<<'\n';
-        bool wasConnected=keyboard.connected();
+        int retries=0;
+        auto retryAt=Clock::time_point::max();
         while(!app.quit&&!signalled){
             std::vector<pollfd> fds;fds.push_back({signals[0],POLLIN,0});for(int fd:keyboard.descriptors())fds.push_back({fd,POLLIN,0});
             if(touchscreen.descriptor()>=0)fds.push_back({touchscreen.descriptor(),POLLIN,0});
             app.appendNetwork(fds);
-            int n=poll(fds.data(),fds.size(),app.timeout());if(n<0){if(errno==EINTR)continue;throw std::runtime_error("input poll failed");}
+            int wait=app.timeout();
+            if(retries){
+                int remaining=int(std::max<long long>(0,std::chrono::ceil<std::chrono::milliseconds>(retryAt-Clock::now()).count()));
+                wait=wait<0?remaining:std::min(wait,remaining);
+            }
+            int n=poll(fds.data(),fds.size(),wait);
+            if(n<0){if(errno==EINTR)continue;throw std::runtime_error("input poll failed");}
+            if(signalled||fds.front().revents)break;
             if(display.power.active())++display.power.counters.wakes;
-            for(size_t i=1;i<fds.size()&&!app.quit&&!signalled;++i){
-                if(!fds[i].revents||app.networkEvent(fds[i]))continue;
-                if(fds[i].fd==touchscreen.descriptor()){
-                    if(fds[i].revents&POLLIN){
-                        auto batch=touchscreen.readGestures();
-                        for(const auto& gesture:batch.gestures){
-                            if(app.quit||signalled)break;
-                            app.touch(gesture);
-                        }
-                        if(batch.disconnected)touchscreen.closeDevice();
+            std::vector<kw::KeyEvent> keys;
+            kw::TouchBatch batch;
+            bool rescan=false;
+            // Drain this poll generation before opening any replacement descriptor.
+            for(size_t i=1;i<fds.size()&&!signalled;++i){
+                const auto fd=fds[i];
+                if(!fd.revents||app.networkEvent(fd))continue;
+                const bool lost=fd.revents&(POLLERR|POLLHUP|POLLNVAL);
+                if(fd.fd==touchscreen.descriptor()){
+                    if(fd.revents&POLLIN)batch=touchscreen.readGestures();
+                    if(lost||batch.disconnected){touchscreen.closeDevice();rescan=true;}
+                }else{
+                    rescan|=keyboard.watch(fd.fd)||lost;
+                    if(fd.revents&POLLIN){
+                        const bool hadKeyboard=keyboard.connected();
+                        auto events=keyboard.process(fd.fd,display.touchRotation());
+                        rescan|=hadKeyboard&&!keyboard.connected();
+                        keys.insert(keys.end(),events.begin(),events.end());
                     }
-                    if(fds[i].revents&(POLLERR|POLLHUP|POLLNVAL))touchscreen.closeDevice();
-                    continue;
-                }
-                for(const auto& e:keyboard.process(fds[i].fd,display.touchRotation())){
-                    if(app.quit||signalled)break;
-                    app.event(e);
+                    if(lost)keyboard.invalidate(fd.fd);
                 }
             }
+            if(signalled)break;
+            for(const auto& key:keys){if(app.quit||signalled)break;app.event(key);}
+            for(const auto& gesture:batch.gestures){if(app.quit||signalled)break;app.touch(gesture);}
             if(app.quit||signalled)break;
-            if(wasConnected!=keyboard.connected()){
-                wasConnected=keyboard.connected();app.keyboardChanged(wasConnected);
+            if(rescan){retries=4;retryAt=Clock::now();}
+            if(retries&&Clock::now()>=retryAt){
+                keyboard.attach();
+                if(touchscreen.descriptor()<0)touchscreen.attach();
+                --retries;
+                if(keyboard.connected()&&touchscreen.descriptor()>=0)retries=0;
+                retryAt=Clock::now()+std::chrono::milliseconds(250);
             }
+            app.devices(keyboard.connected(),touchscreen.descriptor()>=0);
             display.flush();
             app.tick();
             display.flush();

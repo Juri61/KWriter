@@ -42,12 +42,15 @@ public:
     // descriptors and deadline; no heartbeat or reconnect timer is necessary.
     std::vector<int> descriptors() const;
     std::vector<KeyEvent> process(int ready_fd,unsigned rotation=0);
+    void attach();
+    void invalidate(int fd);
+    bool watch(int fd)const{return fd==notify_fd_;}
     bool connected() const { return input_fd_ >= 0; }
     const std::string& status() const { return status_; }
 private:
-    void attach();
+
     void detach();
-    std::string selector_, exact_name_, status_;
+    std::string selector_, status_;
     bool exclusive_;
     [[maybe_unused]] bool monotonic_=false;
     int input_fd_=-1, notify_fd_=-1, page_fd_=-1;

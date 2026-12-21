@@ -1,3 +1,4 @@
+#include "input_source.hpp"
 #include <ctime>
 #include "input_evdev.hpp"
 #include <utility>
@@ -151,17 +152,17 @@ Keyboard::Keyboard(std::string selector,bool exclusive):selector_(std::move(sele
     if(notify_fd_<0 || inotify_add_watch(notify_fd_,"/dev/input",IN_CREATE|IN_DELETE|IN_ATTRIB|IN_MOVED_TO|IN_MOVED_FROM)<0) {
         status_="Cannot watch /dev/input for keyboard reconnects";
         if(notify_fd_>=0) close(notify_fd_);
-        notify_fd_=-1; return;
+        notify_fd_=-1;
     }
     attach();
     if(std::getenv("KWRITER_OASIS"))page_fd_=openPageButtons();
 }
 void Keyboard::attach() {
     if(input_fd_>=0) return;
-    if(selector_.empty()) {status_="An exact keyboard name or event path is required";return;}
+
     std::vector<KeyboardInfo> matches;
     for(const auto& k:enumerate())
-        if((!exact_name_.empty() && k.name==exact_name_) || (exact_name_.empty() && (k.name==selector_ || k.path==selector_))) matches.push_back(k);
+        if(matchesKeyboard(selector_,k.name,k.path)) matches.push_back(k);
     if(matches.size()!=1) {status_=matches.empty()?"Configured keyboard disconnected":"Ambiguous keyboard name; select a unique device";return;}
     auto& k=matches.front();
     int fd=open(k.path.c_str(),O_RDONLY|O_NONBLOCK|O_CLOEXEC);
@@ -175,11 +176,16 @@ void Keyboard::attach() {
     int clockId=CLOCK_MONOTONIC;
     monotonic_=ioctl(fd,EVIOCSCLOCKID,&clockId)==0;
 #endif
-    input_fd_=fd; exact_name_=check; decoder_.reset(); syncKeyboardState(fd,decoder_); status_="Connected: "+check;
+    input_fd_=fd; decoder_.reset(); syncKeyboardState(fd,decoder_); status_="Connected: "+check;
 }
 void Keyboard::detach() {
     if(input_fd_>=0) {if(exclusive_) ioctl(input_fd_,EVIOCGRAB,0);close(input_fd_);input_fd_=-1;}
     decoder_.reset();
+}
+void Keyboard::invalidate(int fd){
+    if(fd==input_fd_)detach();
+    else if(fd==page_fd_){close(fd);page_fd_=-1;}
+    else if(fd==notify_fd_){close(fd);notify_fd_=-1;}
 }
 Keyboard::~Keyboard(){detach();if(page_fd_>=0)close(page_fd_);if(notify_fd_>=0)close(notify_fd_);}
 std::vector<int> Keyboard::descriptors() const {std::vector<int> out;if(notify_fd_>=0)out.push_back(notify_fd_);if(input_fd_>=0)out.push_back(input_fd_);if(page_fd_>=0)out.push_back(page_fd_);return out;}
@@ -204,7 +210,7 @@ std::vector<KeyEvent> Keyboard::process(int ready_fd,unsigned rotation) {
     if(ready_fd==notify_fd_) {
         alignas(inotify_event) char data[4096];
         while(read(notify_fd_,data,sizeof(data))>0) {}
-        if(input_fd_<0) attach();
+
         return result;
     }
     if(ready_fd!=input_fd_ || input_fd_<0) return result;
@@ -213,7 +219,7 @@ std::vector<KeyEvent> Keyboard::process(int ready_fd,unsigned rotation) {
         ssize_t bytes=read(input_fd_,events,sizeof(events));
         if(bytes<0 && errno==EINTR)continue;
         if(bytes<0 && (errno==EAGAIN||errno==EWOULDBLOCK))break;
-        if(bytes<=0 || bytes%sizeof(input_event)!=0) {detach();status_="Keyboard disconnected; waiting for exact device";attach();break;}
+        if(bytes<=0 || bytes%sizeof(input_event)!=0) {detach();status_="Keyboard disconnected; waiting for input";break;}
         for(ssize_t i=0;i<bytes/ssize_t(sizeof(input_event));++i) {
             const bool recovering=decoder_.dropped();
             uint64_t stamp=0;
@@ -235,6 +241,7 @@ std::vector<KeyboardInfo> Keyboard::enumerate(){return {};}
 Keyboard::Keyboard(std::string selector,bool exclusive):selector_(std::move(selector)),exclusive_(exclusive){status_="evdev is available only on Linux";}
 Keyboard::~Keyboard(){(void)exclusive_;(void)notify_fd_;(void)page_fd_;}
 void Keyboard::attach(){}
+void Keyboard::invalidate(int){}
 void Keyboard::detach(){decoder_.reset();}
 std::vector<int> Keyboard::descriptors()const{return {};}
 std::vector<KeyEvent> Keyboard::process(int,unsigned){return {};}
