@@ -470,6 +470,12 @@ public:
         }
         return std::nullopt;
     }
+#ifdef KWRITER_HEADLESS
+    kw::TouchPoint center(const std::string& id)const{
+        for(const auto& e:last_)if(e.id==id)return {(e.box.x+e.box.width*.5)/o_.width,(e.box.y+e.box.height*.5)/o_.height};
+        throw std::runtime_error("missing touch target "+id);
+    }
+#endif
     struct KeyScope {
         uint64_t& current;
         ~KeyScope(){current=0;}
@@ -960,6 +966,9 @@ public:
         if(writing)focusTimer.input(lastInput);
         battery.sample(lastInput);
         bool ui=false;const auto text=e.text,key=e.key;
+        if(e.ctrl&&!raw.empty()&&(key==" "||key=="o"||key=="n"||key=="p"||key=="f"||key=="h")){
+            flashStatus("请先选词或取消");paint();return;
+        }
         if(e.ctrl&&inputField()){
             if(key==" "&&!e.repeat){latinWord=false;finishLiteral();fieldEnglish=!fieldEnglish;paint();}
             if(key=="Enter"&&!e.repeat&&view==View::ReplaceWith){finishLiteral();replaceAll();paint();}
@@ -1208,10 +1217,59 @@ public:
             default:return point;
         }
     }
+    void screenKey(const std::string& key){
+        if(key=="Hide"){input.panelVisible=false;browseOrigin.reset();paint();return;}
+        if(key=="Symbols"){symbols=!symbols;shiftOnce=false;paint();return;}
+        if(key=="Shift"){shiftOnce=!shiftOnce;paint();return;}
+        if(!raw.empty()&&(key=="Menu"||key=="Language"||key=="Undo")){
+            flashStatus("请先选词或取消");paint();return;
+        }
+        kw::KeyEvent e;
+        e.pressed=true;
+        e.key=key;
+        if(key=="Language"){e.key=" ";e.ctrl=true;}
+        else if(key=="Undo"){
+            if(inputField()){field.undo();paint();return;}
+            e.key="z";e.ctrl=true;
+        }else if(key=="Menu"){
+            if(inputField()){input.panelVisible=false;paint();return;}
+            e.key="p";e.ctrl=true;
+        }else if(key.size()==1){
+            e.text=key;
+            if(shiftOnce&&key[0]>='a'&&key[0]<='z'){
+                e.shift=true;e.text[0]=char(key[0]-'a'+'A');
+            }
+        }
+        shiftOnce=false;
+        event(e);
+    }
     void touch(const kw::TouchGesture& gesture){
-        if(!gesture.moved){tap(gesture.end);return;}
-        if(view!=View::Editor||!raw.empty())return;
+        if(!gesture.moved&&!expanded())display.flush(true);
         const auto start=screenPoint(gesture.start),end=screenPoint(gesture.end);
+        auto px=[&](double x){return std::clamp(int(x*o.width),0,o.width-1);};
+        auto py=[&](double y){return std::clamp(int(y*o.height),0,o.height-1);};
+        auto target=[&](kw::TouchPoint point){
+            return display.hit(px(point.x),py(point.y)).value_or("");
+        };
+        const auto id=target(start);
+        const auto stamp=uint64_t(gesture.startUs);
+        if(stamp&&stamp<layoutSince)return;
+        if(expanded()&&py(start.y)>=board.candidates.y+board.candidates.height){
+            const auto key=board.hit(px(start.x),py(start.y));
+            auto same=[&](kw::TouchPoint p){return board.hit(px(p.x),py(p.y))==key;};
+            if(!key.empty()&&same(end)&&same(screenPoint(gesture.min))&&same(screenPoint(gesture.max)))
+                screenKey(key);
+            return;
+        }
+        if(!gesture.moved){
+            if(id!=target(end))return;
+            if(id.rfind("candidate",0)==0||id.rfind("choice-",0)==0){
+                display.flush(true);
+                if(stamp&&stamp<candidatesSince)return;
+            }
+            tap(start);return;
+        }
+        if(view!=View::Editor||!raw.empty())return;
         const int dy=int((start.y-end.y)*o.height);
         if(start.y*o.height<editorTop||start.y*o.height>=editorBottom||
            std::abs(dy)<std::max(24,bodyLh()/2)||
@@ -1232,12 +1290,24 @@ public:
         display.flush(true);
         lastInput=Clock::now();
         battery.sample(lastInput);
-        const auto coords=screenPoint(point);
+        const auto coords=point;
         const int sx=std::min(o.width-1,int(coords.x*o.width));
         const int sy=std::min(o.height-1,int(coords.y*o.height));
         const std::string id=display.hit(sx,sy).value_or("");
+        if(id=="expand"){input.panelVisible=true;browseOrigin.reset();paint();return;}
+        if(!raw.empty()&&(view==View::Editor||inputField())&&id.rfind("candidate",0)!=0&&
+           id.rfind("choice-",0)!=0&&id!="nav-back"){
+            flashStatus("请先选词或取消");paint();return;
+        }
         if(id=="interface-size"&&(view==View::Editor||view==View::Library)){cycleInterfaceSize();return;}
         auto press=[&](const std::string& key){kw::KeyEvent e;e.key=key;e.pressed=true;event(e);};
+        if(id=="nav-prev"){press("PageUp");return;}
+        if(id=="nav-next"){press("PageDown");return;}
+        if(id=="nav-back"){press("Escape");return;}
+        if(id=="nav-copy"){press("c");return;}
+        if(id=="nav-confirm"){press("Enter");return;}
+        if(id=="nav-exit"){kw::KeyEvent e;e.key="q";e.ctrl=e.pressed=true;event(e);return;}
+        if(screenMode()&&view==View::Recover&&id=="window-footer")return;
         if(view==View::Position&&id=="window-row-1"){press(sx<o.width/2?"Down":"Up");return;}
         if(id=="choice-prev"||id=="choice-next"){turnCandidates(id=="choice-next");paint();return;}
         if(id.rfind("candidate",0)==0&&id.size()>9){
@@ -1313,14 +1383,13 @@ public:
         if(view==View::Read&&id=="read-footer"){press("Escape");return;}
         if(view==View::Read){press(coords.y<0.5?"PageUp":"PageDown");return;}
         if(view!=View::Editor){
-            if(id.empty())press("Escape");
+            if(id.empty()&&!screenMode())press("Escape");
             return;
         }
         if(id=="footer-input"){kw::KeyEvent toggle;toggle.key=" ";toggle.ctrl=toggle.pressed=true;event(toggle);return;}
         if(id=="footer-library"){showLibrary();paint();return;}
         if(id=="title"||id=="footer"||id=="footer-menu"||sy<24){view=View::Commands;selected=0;menuGroup=0;notice.clear();paint();return;}
         if(id.rfind("row",0)==0||id=="caret"){
-            if(!raw.empty())finishLiteral();
             const auto row=id=="caret"?layout.caretRow(doc.caret()):
                 firstVisible+static_cast<size_t>(std::stoi(id.substr(3)));
             if(row<layout.rows.size()){
@@ -1352,6 +1421,7 @@ public:
     }
     void devices(bool physical,bool touch){
         if(quit||!input.update(physical,touch))return;
+        layoutSince=Display::micros();
         browseOrigin.reset();
         disconnectAt=input.source==kw::InputSource::NoInput?Clock::now():Clock::time_point::max();
         std::cerr<<"Input: "<<(screenMode()?"screen":physical?"physical":"none")<<'\n';
@@ -2122,8 +2192,9 @@ private:
     bool libraryWorkspace()const{return view==View::Library||view==View::MoveDocument;}
     int libraryRowStep()const{return lh()+24;}
     int visiblePanelRows()const{
-        if(libraryWorkspace())return std::max(1,(o.height-80-3*lh())/libraryRowStep());
-        return std::max(1,(o.height-2*24)/lh()-3);
+        const int height=o.height-(screenMode()?lh()+24:0);
+        if(libraryWorkspace())return std::max(1,(height-80-3*lh())/libraryRowStep());
+        return std::max(1,(height-2*24)/lh()-3);
     }
     static std::filesystem::path initialDirectory(const Options& options){
         auto path=options.library.empty()?std::filesystem::path(options.file).parent_path():
@@ -3089,7 +3160,7 @@ private:
                 case 6:{
                     finishLiteral();
                     if(english){if(selectInputScheme(InputScheme::Full))english=false;}
-                    else if(o.scheme==InputScheme::Natural)english=true;
+                    else if(!screenMode()&&o.scheme==InputScheme::Natural)english=true;
                     else selectInputScheme(nextInputScheme());
                     preferences();
                     break;
@@ -3245,7 +3316,7 @@ private:
         const int w=(workspace||view==View::Shelf)?maxWidth:std::min(maxWidth,preferred);
         const int inner=w-24;
         const bool bulk=!batchActions.empty();
-        const auto footer=layoutText(bulk?" ":notice.empty()?help:notice,inner-8,measure()).rows;
+        const auto footer=layoutText(screenMode()&&!bulk&&notice.empty()?" ":bulk?" ":notice.empty()?help:notice,inner-8,measure()).rows;
         const int x=(o.width-w)/2;
         auto batchButtons=[&](int top){
             const bool final=finalTrash&&!moving;
@@ -3286,7 +3357,7 @@ private:
         }else line("window-title",title,y+6);
         frame.push_back({"window-rule","",{x+12,y+rowh+5,inner,2},0,0,false});
         if(workspace){
-            const int footerY=o.height-24-rowh;
+            const int footerY=o.height-24-rowh-(screenMode()?lh()+18:0);
             const int stride=libraryRowStep();
             for(size_t i=0;i<rows.size();++i){
                 const int top=y+rowh+20+int(i)*stride;
@@ -3337,6 +3408,21 @@ private:
             if(bulk)batchButtons(y+8+(int(rows.size())+1)*rowh);
             else for(size_t i=0;i<footer.size();++i)
                 frame.push_back({"window-footer",footer[i].text,{x+12,y+8+(int(rows.size()+i)+1)*rowh,inner,rowh}});
+        }
+        if(screenMode()&&!expanded()){
+            const int bar=lh()+14;
+            auto nav=[&](int n,int count,const char* id,const char* label){
+                button(frame,id,label,{n*o.width/count,o.height-bar,o.width/count,bar});
+            };
+            if(view==View::Recover){
+                nav(0,3,"nav-copy","另存副本");nav(1,3,"nav-confirm","恢复");nav(2,3,"nav-back","返回");
+            }else if(inputField()){
+                nav(0,3,"nav-back","取消");nav(1,3,"expand","键盘");nav(2,3,"nav-confirm","确认");
+            }else{
+                nav(0,4,"nav-back","返回");nav(1,4,"nav-prev","上页");nav(2,4,"nav-next","下页");
+                if(view==View::Library||view==View::Commands)nav(3,4,"nav-exit","保存退出");
+                else nav(3,4,"nav-confirm","确认");
+            }
         }
         if(inputField()){
             auto fieldLayout=layoutText(field.text(),inner-8,measure());
@@ -3838,6 +3924,11 @@ private:
         }
         display.queue(std::move(frame),clean);
     }
+    uint64_t layoutSince=0,candidatesSince=0;
+    std::string previousRaw;
+    int previousPage=0;
+    unsigned previousRotation=0;
+    bool wasExpanded=false,wasSymbols=false,wasShift=false;
     KeyboardLayout board;
     bool symbols=false,shiftOnce=false;
     View previousView=View::Editor;
@@ -3856,11 +3947,20 @@ private:
     }
     void paint(bool clean=false,bool zooming=false,bool typing=false){
         if(documentTrashed&&(view==View::Editor||view==View::Commands||view==View::Rotation))showLibrary();
+        if(previousView!=view||wasExpanded!=expanded()||wasSymbols!=symbols||wasShift!=shiftOnce||
+           previousRotation!=display.touchRotation()){
+            layoutSince=Display::micros();
+            previousRotation=display.touchRotation();
+        }
+        if(previousRaw!=raw||previousPage!=candidatePages.back()){
+            candidatesSince=Display::micros();previousRaw=raw;previousPage=candidatePages.back();
+        }
         if(previousView!=view){
             previousView=view;
             if(screenMode())input.panelVisible=true;
             symbols=shiftOnce=false;
         }
+        wasExpanded=expanded();wasSymbols=symbols;wasShift=shiftOnce;
         if(expanded()){
             board=keyboardLayout(o.width,o.height,lh(),bodyLh(),symbols,shiftOnce,directInput(),inputField(),!raw.empty(),distractionFree);
         }else if(!board.keys.empty())board={};
@@ -4054,6 +4154,14 @@ int main(int argc,char** argv){
             while(std::getline(input,line)&&!app.quit){
                 if(line.empty()||line[0]=='#')continue;
 #ifdef KWRITER_HEADLESS
+                if(line.rfind("TapTarget ",0)==0||line.rfind("StaleTap ",0)==0){
+                    display.flush(true);
+                    const bool stale=line[0]=='S';
+                    const auto point=display.center(line.substr(stale?9:10));
+                    kw::TouchGesture gesture{point,point,false};
+                    if(stale)gesture.startUs=1;
+                    app.touch(gesture);display.flush();continue;
+                }
                 if(line=="Disconnect"){app.devices(physical=false,touch);continue;}
                 if(line=="Reconnect"){app.devices(physical=true,touch);continue;}
                 if(line=="TouchLost"){app.devices(physical,touch=false);app.tick();continue;}

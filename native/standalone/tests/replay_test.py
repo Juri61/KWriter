@@ -23,20 +23,44 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
         keys.write_text(''.join(key + '\n' for key in events))
         return subprocess.run([*base, *args], text=True, capture_output=True, check=check, env=dict(os.environ, KWRITER_START_BATTERY="84"))
 
+    def tap(x,y):
+        return f'Tap {x/600} {y/800}'
+
+    touch_file = root/'触摸.md'
+    chinese = [tap(x,y) for x,y in [(420,666),(450,546),(360,606),(60,606),(510,546)]]
+    compact = ('--width','600','--height','800','--file',str(touch_file))
+    run(['Disconnect', *chinese, tap(55,494), tap(45,726), tap(90,606)], *compact)
+    assert touch_file.read_text()=='你好？'
+    for index,code in enumerate(('nihao','q;','uijp','nihk','wqiy','wqvb')):
+        physical=root/f'physical{index}.md'
+        virtual=root/f'virtual{index}.md'
+        switches=['Ctrl+Shift+Space']*index
+        run([*switches,*code,'Space'],'--file',str(physical))
+        touch_keys=[]
+        for ch in code:
+            if ch==';':touch_keys.append('TapTarget key-Symbols')
+            touch_keys.append('TapTarget key-'+ch)
+        run([*switches,'Disconnect',*touch_keys,'StaleTap candidate0','TapTarget candidate0'],'--file',str(virtual))
+        assert virtual.read_bytes()==physical.read_bytes() and virtual.read_bytes(),code
+    touch_file.write_text('')
+    run(['Disconnect',*chinese,'TapTarget key-Hide','TapTarget expand','TapTarget choice-next',
+         'TapTarget choice-prev','TapTarget candidate0','TapTarget key-Language','TapTarget key-Shift',
+         'TapTarget key-a','TapTarget key-Shift','TapTarget key-Backspace'],*compact)
+    assert touch_file.read_text()=='你好'
     unplug = root / '断连.md'
     result = run(['Shift+a','Disconnect','AfterGrace','Shift+b'], '--file', str(unplug))
-    assert 'Exit: keyboard disconnected' in result.stderr and unplug.read_text()=='A', result.stderr
+    assert 'Input: screen' in result.stderr and unplug.read_text()=='AB', result.stderr
     result = run(['Disconnect','Reconnect','AfterGrace','Shift+b'], '--file', str(unplug))
-    assert 'Exit: keyboard disconnected' not in result.stderr and unplug.read_text()=='AB', result.stderr
+    assert 'Input: physical' in result.stderr and unplug.read_text()=='ABB', result.stderr
 
     pending = root / '待选.md'
     result = run([*'nihao','Space','n','i','Disconnect','AfterGrace'], '--file', str(pending))
-    assert 'Exit: keyboard disconnected' in result.stderr
+    assert 'Input: screen' in result.stderr
     assert pending.read_text()=='你好' and (root/'.待选.md.native-recovery').read_text()=='你好ni'
     blocked = root / '阻塞.md'
     blocked.write_text('x'*(1024*1024-1))
     result = run(['n','i','Disconnect','AfterGrace','Reconnect','Escape','Shift+b'], '--file', str(blocked), check=False)
-    assert 'Disconnect exit cancelled' in result.stderr and blocked.read_text().count('B')==1, result.stderr
+    assert 'Input: physical' in result.stderr and blocked.read_text().count('B')==1, result.stderr
 
     run([*'nihao', 'Space', 'Shift+m', 'a', 'c', ',', 'Ctrl+s'])
     assert doc.read_text() == '你好Mac，'

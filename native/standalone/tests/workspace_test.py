@@ -178,3 +178,21 @@ with tempfile.TemporaryDirectory() as tmp:
     print('Multi-select move, conflict, confirmations, nested trash and restore PASS')
 
 print('Workspace recovery, chapters, search and 100k-character editing PASS')
+
+# Hit the actual rendered buttons. No physical shortcuts after launch.
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    def touch_session(*targets):
+        events=['Disconnect', *['TapTarget '+target for target in targets]]
+        result=subprocess.run([host,'--headless','--width','600','--height','800','--library',str(root),
+                               '--file',str(root/'a.md'),'--rime-shared',shared,'--rime-user',str(root/'.ime'),
+                               '--replay','-'],input='\n'.join(events)+'\n',text=True,capture_output=True,timeout=20)
+        assert result.returncode==0 and 'Exit:' in result.stderr,result.stderr
+    touch_session('library-new-file','key-x','key-Escape','library-new-file','key-a','key-Enter',
+                  *['key-'+x for x in 'nihao'],'candidate0','key-Symbols','key-?','key-Menu',
+                  'window-row-2','key-Menu','window-row-0','window-row-0','key-Menu','nav-exit')
+    assert (root/'a.md').read_bytes()=='你好？'.encode() and not (root/'x.md').exists()
+    (root/'.a.md.native-recovery').write_text('未保存')
+    touch_session('nav-copy','key-Menu','nav-exit')
+    assert (root/'a.md').read_text()=='你好？' and (root/'恢复稿-1.md').read_text()=='未保存'
+    print('Touch workspace: create, cancel, save, reopen, recovery copy and exit passed')
