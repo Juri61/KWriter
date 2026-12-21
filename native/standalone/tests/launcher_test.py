@@ -81,43 +81,118 @@ esac
     assert "Starting editor" not in log
     assert "explicit probe" in launch().stderr
 
-    def check_startup(message):
-        assert launch("--scriptlet").returncode != 0
-        log = (base / "session.log").read_text()
-        assert message in log, log
-        return log
-
-    log = check_startup("Kindle root context required")
-    assert "Selected keyboard: Test keyboard" in log
-    assert not (base / "keyboard.txt").exists()
-    assert not (base / "enable-experimental.txt").exists()
-
-    listing.write_text("")
-    check_startup("no compatible keyboard found")
-    listing.write_text("/dev/input/event5\tTest keyboard\n/dev/input/event7\tOther keyboard\n")
-    check_startup("multiple keyboards found")
-    (base / "keyboard.txt").write_bytes(b"Other keyboard\r\n")
-    assert "Selected keyboard: /dev/input/event7" in check_startup("Kindle root context required")
-    (base / "keyboard.txt").write_text("/dev/input/event5")
-    assert "Selected keyboard: /dev/input/event5" in check_startup("Kindle root context required")
+    assert launch("--scriptlet").returncode != 0
+    assert "Kindle root context required" in (base / "session.log").read_text()
     subprocess.run(["sh", "-n", str(root / "KWriter Native.sh")], check=True)
     assert "/mnt/us/extensions/kwriter-native/launch.sh --scriptlet" in (root / "KWriter Native.sh").read_text()
     import base64
     header=(root/"KWriter Native.sh").read_text().splitlines()[:6]
     icon=next(line for line in header if line.startswith("# Icon: data:image/png;base64,"))
     assert base64.b64decode(icon.split(",",1)[1],validate=True).startswith(b"\x89PNG\r\n\x1a\n")
-    # Exercise delayed Bluetooth registration without entering device code.
-    cold_launch = base / "cold-launch.sh"
-    cold_launch.write_text(source.replace('[ "$(id -u)" = 0 ]; then','[ "$(id -u)" = 501 ]; then'))
-    (base / "keyboard.txt").unlink()
-    listing.write_text("")
-    episode = base / "sleep"
-    episode.write_text('#!/bin/sh\nprintf "/dev/input/event5\tTest keyboard\n" > "$MOCK_KEYBOARDS"\n')
-    episode.chmod(0o700)
-    cold = subprocess.run(["sh",str(cold_launch),"--scriptlet"], env=env, capture_output=True, text=True)
-    trace = (base / "session.log").read_text()
-    assert cold.returncode != 0 and "Waiting for keyboard registration" in trace
-    assert "Selected keyboard: Test keyboard" in trace and "Kindle root context required" in trace
+    # Run a private copy with fake device paths, a signal sink and no power helpers.
+    # Keep the actual preflight, pause, child wait and cleanup code under test.
+    (base / "input").mkdir()
+    (base / "fb0").touch()
+    for pid, name, state in [(41, "awesome", "S"), (42, "statusbar", "S"),
+                             (43, "pillow", "T"), (44, "pillow", "t")]:
+        proc = base / "proc" / str(pid)
+        proc.mkdir(parents=True)
+        (proc / "comm").write_text(name + "\n")
+        (proc / "stat").write_text(f"{pid} ({name}) {state} " + "0 " * 18 + "100\n")
+
+    mock = mock.replace('/proc/', '"$HERE"/proc/').replace('/var/tmp/', '"$HERE"/')
+    mock = mock.replace('/mnt/us/KWriterNative', '"$HERE"/user')
+    mock = mock.replace('/dev/fb0', '"$HERE"/fb0').replace('-d /dev/input', '-d "$HERE"/input')
+    mock = mock.replace('$(id -u)', '0').replace('command -v lipc-wait-event', 'true')
+    mock = mock[:mock.index('mkfifo ')] + 'sleep 1\n' + mock[mock.index('kill -0 "$LISTENER"'):]
+    mock = mock.replace("kill -", "mock_signal -")
+    assert "kill " not in mock and "lipc-wait-event" not in mock
+    mock = mock.replace("set -u", """set -u
+mock_signal() { echo "$*" >> "$HERE/signals"; }
+sleep() {
+  echo wait >> "$HERE/actions"
+  case "$REGISTRATION" in
+    late) printf '/dev/input/event5\\tTest keyboard\\n' > "$MOCK_KEYBOARDS" ;;
+    lost) : > "$MOCK_KEYBOARDS" ;;
+  esac
+}""")
+    (base / "launch.sh").write_text(mock)
+    env["MOCK_DISPLAY"] = "KO2"
+    app.write_text("""#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+echo "$1" >> actions
+case "$1" in
+  --list-keyboards) cat mock-keyboards; exit "$LIST_STATUS" ;;
+  --check-display) echo "$MOCK_DISPLAY" ;;
+  --check-touch) exit "$TOUCH_STATUS" ;;
+  --root)
+    printf '%s\\n' "$@" > args
+    sed 's/100$/101/' proc/42/stat > changed && mv changed proc/42/stat
+    exit "$EDITOR_STATUS" ;;
+  *) exit 90 ;;
+esac
+""")
+    one = "/dev/input/event5\tTest keyboard\n"
+    many = one + "/dev/input/event7\tOther keyboard\n"
+
+    def session(keys="", selector="", *, touch=0, mode="--scriptlet", registration="",
+                editor=0, listing_status=0, refused=False):
+        (base / "proc/42/stat").write_text("42 (statusbar) S " + "0 " * 18 + "100\n")
+        listing.write_text(keys)
+        (base / "keyboard.txt").write_bytes((selector + "\r\n").encode())
+        for name in ("actions", "signals", "args"):
+            (base / name).write_text("")
+        env.update(TOUCH_STATUS=str(touch), REGISTRATION=registration,
+                   EDITOR_STATUS=str(editor), LIST_STATUS=str(listing_status))
+        result = launch(mode)
+        log = (base / "session.log").read_text()
+        actions = (base / "actions").read_text().splitlines()
+        signals = (base / "signals").read_text().splitlines()
+        args = (base / "args").read_text().splitlines()
+        if refused:
+            assert result.returncode != 0 and "--root" not in actions and not args, log
+            assert not any(s.startswith(("-STOP", "-CONT")) for s in signals), signals
+        else:
+            assert result.returncode == editor and "--root" in actions, log
+            assert signals[-3:] == ["-STOP 41", "-STOP 42", "-CONT 41"], signals
+            assert len([s for s in signals if s.startswith(("-STOP", "-CONT"))]) == 3
+            if selector:
+                assert args[args.index("--keyboard")+1] == selector, args
+            else:
+                assert "--keyboard" not in args
+            assert ("--recover" in args) == (mode == "--experimental-recover")
+            if touch == 0:
+                assert actions.count("wait") == 1, actions  # listener grace only
+        assert not (base / "kwriter-native-session").exists()
+        return actions
+
+    session("/dev/input/event5\t001\n", "1", touch=2, refused=True)
+    session(many.replace("Other keyboard", "Test keyboard"), "Test keyboard", touch=2, refused=True)
+    for mode in ("--scriptlet", "--experimental-pause-ui", "--experimental-recover"):
+        session(mode=mode)
+        session(mode=mode, registration="late")
+        session(one, mode=mode)
+        session(many, mode=mode)
+        session(one, "Offline keyboard", mode=mode)
+        session(many, "Other keyboard", mode=mode, touch=2)
+        session(one, "/dev/input/event5", mode=mode, touch=2)
+        assert session(mode=mode, touch=2, registration="late").count("wait") == 2
+        assert session(mode=mode, touch=2, refused=True).count("wait") == 4
+        session(one, "Offline keyboard", mode=mode, touch=2, refused=True)
+        session(many, mode=mode, touch=2, refused=True)
+        session(one, mode=mode, touch=2, registration="lost", refused=True)
+        session(one, mode=mode, touch=139, refused=True)
+        session(one, mode=mode, listing_status=139, refused=True)
+        # A competing grab between preflight and editor startup must unwind.
+        session(one, mode=mode, touch=2, editor=3)
+    settings = base / "user/state/editor-settings.txt"
+    settings.write_text("preserved")
+    actions = (base / "actions")
+    actions.write_text("")
+    assert launch("--probe").returncode == 0
+    assert launch("--check-device").returncode == 0
+    assert actions.read_text().splitlines() == ["--list-keyboards", "--check-display"]
+    assert settings.read_text() == "preserved"
     assert "lipc-get-prop" not in source
     app.unlink()
     missing = subprocess.run(["sh", str(base / "launch.sh"), "--probe"], capture_output=True, text=True)

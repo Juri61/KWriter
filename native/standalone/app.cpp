@@ -289,6 +289,7 @@ Options options(int argc,char** argv){
             std::exit(result<0?1:0);
 #endif
         }
+        else if(key=="--check-touch")std::exit(kw::Touchscreen::probe()?0:2);
         else if(key=="--list-keyboards"){for(const auto& k:kw::Keyboard::enumerate())std::cout<<k.path<<"\t"<<k.name<<'\n';std::exit(0);}
         else {if(++i>=argc)throw std::runtime_error("missing option value");std::string v=argv[i];
             if(key=="--root")o.root=v;else if(key=="--file")o.file=v;else if(key=="--keyboard")o.keyboard=v;else if(key=="--font")o.font=v;
@@ -335,7 +336,7 @@ Options options(int argc,char** argv){
         if(std::getline(choice,path)&&!path.empty()&&!access(path.c_str(),R_OK))o.font=path;
     }
     if(o.fontPx<16||o.fontPx>64||o.percent<0||o.percent>100||o.width<320||o.height<std::max(320,64+4*((o.fontPx*14+9)/10)))throw std::runtime_error("font, position or screen range invalid");
-    if(!o.headless&&o.keyboard.empty())throw std::runtime_error("exact --keyboard required; use --list-keyboards");
+
     return o;
 }
 class Display {
@@ -4248,16 +4249,20 @@ int main(int argc,char** argv){
             return app.shutdown()?0:1;
         }
         if(o.headless)throw std::runtime_error("headless mode requires --replay");
-        kw::Keyboard keyboard(o.keyboard);if(!keyboard.connected())throw std::runtime_error(keyboard.status());
+        kw::Keyboard keyboard(o.keyboard);
+        kw::Touchscreen touchscreen;
+        touchscreen.attach();
+        if(!keyboard.connected()&&touchscreen.descriptor()<0)
+            throw std::runtime_error("No exclusive input: "+keyboard.status());
         int signals[2];if(pipe(signals))throw std::runtime_error("signal pipe failed");
         fcntl(signals[0],F_SETFL,O_NONBLOCK);fcntl(signals[1],F_SETFL,O_NONBLOCK);signalWrite=signals[1];
         std::signal(SIGTERM,stopped);std::signal(SIGINT,stopped);std::signal(SIGHUP,stopped);
-        App app(o,display);display.flush();app.firstFrameReady();display.flush();
-        kw::Touchscreen touchscreen;
-        touchscreen.attach();
+        App app(o,display);
+        app.devices(keyboard.connected(),touchscreen.descriptor()>=0);
+        display.flush();app.firstFrameReady();display.flush();
         std::cerr<<(touchscreen.descriptor()>=0?"Touchscreen detected":"No direct touchscreen detected; keyboard is available")<<'\n';
-        int retries=0;
-        auto retryAt=Clock::time_point::max();
+        int retries=keyboard.connected()?0:3;
+        auto retryAt=Clock::now()+std::chrono::milliseconds(250);
         while(!app.quit&&!signalled){
             std::vector<pollfd> fds;fds.push_back({signals[0],POLLIN,0});for(int fd:keyboard.descriptors())fds.push_back({fd,POLLIN,0});
             if(touchscreen.descriptor()>=0)fds.push_back({touchscreen.descriptor(),POLLIN,0});

@@ -63,43 +63,43 @@ if [ "$MODE" = --probe ]; then
   cat "$HERE/keyboards.txt"
   exit 0
 fi
-# Cold Bluetooth registration can lag behind the library's first launch.
-if [ "$MODE" = --scriptlet ] && [ ! -s "$HERE/keyboards.txt" ] && [ "$(id -u)" = 0 ]; then
-  echo "Waiting for keyboard registration"
-  for attempt in 1 2 3 4; do
-    sleep 1
-    scan_keyboards
-    [ ! -s "$HERE/keyboards.txt" ] || break
-  done
-fi
-
-# Resolve before touching the framebuffer or suspending any GUI processes.
-# keyboard.txt is an optional exact selector when several keyboards are present.
-SELECTOR=
-if [ -s "$HERE/keyboard.txt" ]; then
-  SELECTOR=$(sed -n '1p' "$HERE/keyboard.txt" | tr -d '\015')
-fi
-KEYBOARD=$(KWRITER_KEYBOARD_SELECTOR="$SELECTOR" awk -F '\t' '
-    $1 ~ /^\/dev\/input\/event[0-9]+$/ && length($2) {
-        path=$1; name=substr($0,length($1)+2); count++
-        if (ENVIRON["KWRITER_KEYBOARD_SELECTOR"] == name || ENVIRON["KWRITER_KEYBOARD_SELECTOR"] == path) {
-            selected=path; matches++
-        }
-    }
-    END {
-        if (count == 1) print name
-        else if (matches == 1) print selected
-        else if (count == 0) exit 2
-        else exit 3
-    }' "$HERE/keyboards.txt")
-case $? in
-  0) echo "Selected keyboard: $KEYBOARD" ;;
-  2) fail "no compatible keyboard found; connect it through KHP and try again" ;;
-  *) fail "multiple keyboards found; see keyboards.txt and select a name or event path in keyboard.txt" ;;
-esac
 [ "$(id -u)" = 0 ] || fail "Kindle root context required"
 [ -e /dev/fb0 ] && [ -d /dev/input ] || fail "Kindle framebuffer and input required"
 check_display || fail "display check failed before GUI handoff"
+# Preserve an exact name or path across disconnects. Without a selector,
+# the editor tracks whichever single keyboard is available.
+SELECTOR=
+if [ -s "$HERE/keyboard.txt" ]; then
+  SELECTOR=$(sed -n '1p' "$HERE/keyboard.txt") || fail "cannot read keyboard.txt"
+  SELECTOR=$(printf '%s' "$SELECTOR" | tr -d '\015') || fail "cannot parse keyboard.txt"
+fi
+keyboard_ready() {
+  KWRITER_KEYBOARD_SELECTOR="$SELECTOR" awk -F '\t' '
+    $1 ~ /^\/dev\/input\/event[0-9]+$/ && length($2) {
+        selector=ENVIRON["KWRITER_KEYBOARD_SELECTOR"]
+        name=substr($0,length($1)+2)
+        if (!length(selector) || (":" selector) == (":" name) || selector == $1) matches++
+    }
+    END { exit (matches != 1) }' "$HERE/keyboards.txt"
+}
+"$APP" --check-touch
+TOUCH_STATUS=$?
+case "$TOUCH_STATUS" in
+  0) echo "Touchscreen available" ;;
+  2)
+    # Bluetooth registration can lag behind launch from either menu.
+    if ! keyboard_ready; then
+      echo "Waiting for keyboard registration"
+      for attempt in 1 2 3 4; do
+        sleep 1
+        scan_keyboards
+        keyboard_ready && break
+      done
+      keyboard_ready || fail "no reliable touch and no unique matching keyboard; check keyboards.txt and keyboard.txt"
+    fi
+    ;;
+  *) fail "touch probe failed (status=$TOUCH_STATUS)" ;;
+esac
 command -v lipc-wait-event >/dev/null 2>&1 || fail "power-event listener unavailable"
 if [ "$MODE" = --scriptlet ] && [ -f "$HERE/recover-next.txt" ] &&
    [ "$(cat "$HERE/recover-next.txt")" = YES ]; then
@@ -161,6 +161,11 @@ LISTENER=$!
 # power-button acceptance test on the target firmware before normal use.
 sleep 1
 kill -0 "$LISTENER" 2>/dev/null && kill -0 "$MONITOR" 2>/dev/null || fail "power event listener failed at startup"
+# A keyboard can disappear while the power listener starts.
+if [ "$TOUCH_STATUS" = 2 ]; then
+  scan_keyboards
+  keyboard_ready || fail "keyboard unavailable before GUI handoff"
+fi
 # Only suspend these exact GUI processes. Already stopped processes stay stopped.
 # This is intentionally narrower than KOReader's service-management launcher.
 for proc in /proc/[0-9]*; do
@@ -179,9 +184,10 @@ for proc in /proc/[0-9]*; do
 done
 echo "KWriter Native experimental session. Ctrl+Q saves and exits. Power/suspend exits."
 echo "Starting editor after GUI handoff"
-set -- --root "$HERE" --keyboard "$KEYBOARD" --library "$DOCS" --file "$DOCS/native-test.md" \
+set -- --root "$HERE" --library "$DOCS" --file "$DOCS/native-test.md" \
   --count-setting /mnt/us/KWriterNative/state/count-mode.txt \
   --preferences /mnt/us/KWriterNative/state/editor-settings.txt
+if [ -n "$SELECTOR" ]; then set -- "$@" --keyboard "$SELECTOR"; fi
 mkdir -p /mnt/us/KWriterNative/state || fail "cannot create settings folder"
 if [ -r "$HERE/font.txt" ]; then
   IFS= read -r FONT < "$HERE/font.txt" || [ -n "${FONT:-}" ] || fail "empty font.txt"
