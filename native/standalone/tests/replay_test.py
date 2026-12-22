@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
         return f'Tap {x/600} {y/800}'
 
     touch_file = root/'触摸.md'
-    chinese = [tap(x,y) for x,y in [(420,666),(450,546),(360,606),(60,606),(510,546)]]
+    chinese = [tap(x,y) for x,y in [(420,666),(450,546),(330,606),(30,606),(510,546)]]
     compact = ('--width','600','--height','800','--file',str(touch_file))
     run(['Disconnect', *chinese, tap(55,494), tap(45,726), tap(90,606)], *compact)
     assert touch_file.read_text()=='你好？'
@@ -94,6 +94,19 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
                 assert int(box.get('x'))+int(box.get('width'))<=w and int(box.get('y'))+int(box.get('height'))<=h
             (root/'.long-screen.md.native-recovery').unlink(missing_ok=True)
     print('Touch replay: six schemes, page selection, 100 static keys, 12 viewport cases and rescue PASS')
+    for index,scheme in enumerate(('全拼','搜狗双拼','小鹤双拼','自然码双拼','五笔86','五笔98')):
+        learn=root/f'learn{index}.md'
+        options=('--file',str(learn),'--preview',str(preview),'--width','600','--height','800')
+        switches=['Ctrl+Shift+Space']*index
+        run([*switches,'Disconnect'],*options)
+        assert scheme in preview.read_text() and '84%' in preview.read_text()
+        if index>=4:
+            query=[*switches,'Disconnect','TapTarget key-z','TapTarget key-n','TapTarget key-i']
+            run(query,*options)
+            assert '你 wqiy' in preview.read_text(),scheme
+            (root/('.'+learn.name+'.native-recovery')).unlink()
+            run([*query,'TapTarget candidate0','TapTarget key-w','TapTarget key-q','TapTarget key-i','TapTarget key-y','Space'],*options)
+            assert learn.read_text().endswith('你') and len(learn.read_text())==2
     unplug = root / '断连.md'
     result = run(['Shift+a','Disconnect','AfterGrace','Shift+b'], '--file', str(unplug))
     assert 'Input: screen' in result.stderr and unplug.read_text()=='AB', result.stderr

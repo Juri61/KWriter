@@ -6,7 +6,9 @@
 
 用手指或实体键盘在 Kindle 上，离线写日记、整理读书笔记或起草小说。KWriter 是独立运行的开源编辑器，能编辑 Markdown 和纯文本，支持中文输入、只读预览、文稿管理和写作统计。想在电脑上继续写，可以用配套的 KWriter Keep 与 Obsidian 手动互传。
 
-这是 0.4.0 内部测试版，尚待 Kindle 8 真机确认。升级前请备份 KWriterNative，保留原安装包。请整套更新，尤其要同时替换 kindlepw2 下的主程序和两个库。桌面工具沿用 0.3.35。
+第二轮测试请整套覆盖 extensions/kwriter-native，包括根目录下的主程序和两个 .so 文件。空格键显示当前输入方案，点按仍可输入空格或选词。五笔模式下用 z 加全拼查看单字编码，选字只写入汉字。候选区右侧可点上页、下页。
+
+这是 0.4.0 internal2 内部测试版，尚待 Kindle 8 真机确认。升级前请备份 KWriterNative，保留原安装包。请整套更新，尤其要同时替换 kindlepw2 下的主程序和两个库。桌面工具沿用 0.3.35。
 
 ## 先确认设备和键盘
 
@@ -17,7 +19,7 @@
 ## 用 USB 安装或升级
 
 1. 退出 KWriter 和 KOReader。升级前，把 Kindle 根目录下的 `KWriterNative/` 连同隐藏文件备份到电脑。自定义字体和设置如放在扩展目录，也请备份。
-2. 在电脑解压 `KWriter-0.4.0-internal-Kindle.zip`。如果已看到 extensions 和 documents，直接进行下一步。
+2. 在电脑解压 `KWriter-0.4.0-internal2-Kindle.zip`。如果已看到 extensions 和 documents，直接进行下一步。
 3. 通过 USB 连接 Kindle。将以下两项复制到 Kindle 根目录下的对应位置，合并同名目录，保留其他插件、书籍和设置。请勿整目录替换或多套一层文件夹。
 
 | 安装包中的项目 | Kindle 存储中的最终位置 |

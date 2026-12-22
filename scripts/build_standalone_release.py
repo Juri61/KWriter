@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'native/standalone'
 BUILD = ROOT / '.build'
 DIST = ROOT / 'dist'
-VERSION = 'KWriter-Native-0.4.0-internal'
+VERSION = 'KWriter-Native-0.4.0-internal2'
 APP_FILES = ['screen_keyboard.cpp', 'app.cpp', 'core.cpp', 'scene.cpp', 'document_store.cpp', 'input_evdev.cpp', 'touch_evdev.cpp', 'rime_client.cpp', 'lan_export.cpp', 'writing_history.cpp', 'third_party/qrcodegen/qrcodegen.cpp']
 COMPILED = ('default.yaml', 'kwriter.table.bin', 'kwriter.reverse.bin',
             'kwriter_full.prism.bin', 'kwriter_sogou.prism.bin', 'kwriter_flypy.prism.bin', 'kwriter_natural.prism.bin',
@@ -61,6 +61,29 @@ def archive(name, entries):
     return target
 
 
+def build_wubi_hints(directory):
+    # Join the shipped dictionaries offline. Prefer the full code to an abbreviation.
+    codes = {}
+    for i, name in enumerate(('wubi86', 'wubi98')):
+        for line in (ROOT / 'rime/shared' / (name + '.dict.yaml')).read_text().splitlines():
+            fields = line.split('\t')
+            if len(fields) < 2 or len(fields[0]) != 1 or not fields[1].isalpha():
+                continue
+            glyph, code = fields[:2]
+            pair = codes.setdefault(glyph, ['', ''])
+            if len(code) > len(pair[i]):
+                pair[i] = code
+    rows = {}
+    for line in (ROOT / 'rime/shared/kwriter.dict.yaml').read_text().splitlines():
+        fields = line.split('\t')
+        if len(fields) >= 2 and fields[0] in codes and fields[1].isalpha():
+            rows.setdefault(fields[1], {})[fields[0]] = codes[fields[0]]
+    with (directory / 'wubi-hints.tsv').open('w') as out:
+        for reading in sorted(rows):
+            for glyph, pair in rows[reading].items():
+                print(reading, glyph, *pair, sep='\t', file=out)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--zig', default=os.environ.get('KWRITER_ZIG', 'zig'))
@@ -75,6 +98,7 @@ def main():
     shared = options.shared.resolve() if options.shared else BUILD / 'rime-data-native/shared'
     if not options.shared:
         prepare_shared(shared, rime_host / 'kwrime-tool')
+    build_wubi_hints(shared)
     rime_arm = BUILD / 'rime-kindlehf/build-bridge'
     fbink = BUILD / 'fbink-arm'
     out = BUILD / 'kwriter-native-build'
@@ -121,13 +145,13 @@ def main():
     for legacy in (False, True):
         dest = out
         prefix = install_root
-        extra = []
+        extra = ['-Wl,-T,' + str(BASE / 'legacy.ld')]
         if legacy:
             dest = out / 'kindlepw2'
             dest.mkdir(exist_ok=True)
             prefix += 'kindlepw2/'
             rime_arm = BUILD / 'rime-kindlepw2/build-bridge'
-            extra = [rime_arm.parent / 'legacy_alloc.o', '-Wl,-T,' + str(BASE / 'legacy.ld')]
+            extra.append(rime_arm.parent / 'legacy_alloc.o')
             fbink = BUILD / 'fbink-kindlepw2'
             run([sys.executable, ROOT / 'scripts/build_standalone_fbink.py',
                  '--zig', options.zig, '--sysroot', options.sysroot, '--legacy', '--output', fbink])
@@ -186,9 +210,9 @@ def main():
         source[path] = ROOT / path
     install['START-HERE.zh-CN.md'] = ROOT / 'docs/START-HERE.zh-CN.md'
     install = {key:p for key,p in install.items() if not (p.parent == shared and (p.suffix == '.yaml' or p.name == 'source-manifest.json'))}
-    files = [archive('KWriter-0.4.0-internal-Kindle.zip', install)]
+    files = [archive('KWriter-0.4.0-internal2-Kindle.zip', install)]
     if not options.install_only:
-        files.append(archive('KWriter-0.4.0-internal-Desktop.zip',desktop))
+        files.append(archive('KWriter-0.4.0-internal2-Desktop.zip',desktop))
         files.append(archive(VERSION + '-source.zip', source))
     (DIST / (VERSION + '-SHA256SUMS.txt')).write_text(''.join(
         hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.name + '\n' for path in files))

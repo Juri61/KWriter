@@ -32,6 +32,7 @@ static void check(int w,int h,int ui,int body,bool focus){
         }
         for(auto id:{"Shift","Backspace","Symbols","Language",","," ",".","Enter","Menu","Left","Right","Undo","Hide"})
             assert(ids.count(id));
+        if(!symbols)assert(ids.count(";"));
         assert(ids.count("Escape")==unsigned(field||composing));
         if(!symbols)for(char letter:std::string("abcdefghijklmnopqrstuvwxyz"))assert(ids.count(std::string(1,letter)));
         if(symbols && !shift)for(char ch:std::string("1234567890;?/'\"()[]-*#_`!:+"))assert(ids.count(std::string(1,ch)));

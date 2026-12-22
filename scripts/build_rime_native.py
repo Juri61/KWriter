@@ -89,6 +89,8 @@ def main():
     bridge=base/'build-bridge'
     if args.target=='kindlepw2':
         link_flags=[flag+' -Wl,-T,'+str(ROOT/'native/standalone/legacy.ld') for flag in link_flags]
+    elif args.target=='kindlehf':
+        link_flags=['-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-T,'+str(ROOT/'native/standalone/legacy.ld')]
     extra=[]
     if args.toolchain: extra+=['-DCMAKE_TOOLCHAIN_FILE='+str(Path(args.toolchain).resolve()),'-DCMAKE_FIND_ROOT_PATH='+str(prefix),
         f'-DCMAKE_CXX_FLAGS=-target {triple} -mcpu=cortex_a9 -ffile-prefix-map='+str(ROOT)+'=. -ffile-prefix-map=/private/tmp=/tmp']

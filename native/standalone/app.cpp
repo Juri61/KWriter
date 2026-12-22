@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core.hpp"
 #include "scene.hpp"
+#include <tuple>
 #include "screen_keyboard.hpp"
 #include "rime_client.hpp"
 #include "document_store.hpp"
@@ -1119,6 +1120,9 @@ public:
                 if(text.size()==1&&(std::isalnum(static_cast<unsigned char>(text[0]))||text=="_"||text=="'")){insert(text);paint();return;}
                 latinWord=false;
             }
+            if(!directInput()&&raw.empty()&&isWubi(o.scheme)&&text=="z"&&loadWubiHints()){
+                raw="z";radicalCursor=1;resetCandidates();changed();paint();return;
+            }
             if(!directInput()&&raw.empty()&&!isWubi(o.scheme)&&e.shift&&text=="U"&&loadRadicals()){
                 raw="U";radicalCursor=1;resetCandidates();changed();paint();return;
             }
@@ -1239,6 +1243,7 @@ public:
         }
     }
     void screenKey(const std::string& key){
+        if(key=="Library"){showLibrary();paint();return;}
         if(key=="Hide"){input.panelVisible=false;browseOrigin.reset();paint();return;}
         if(key=="Symbols"){symbols=!symbols;shiftOnce=false;paint();return;}
         if(key=="Shift"){shiftOnce=!shiftOnce;paint();return;}
@@ -1291,7 +1296,10 @@ public:
             if(id!=target(end)||id!=target(screenPoint(gesture.min))||id!=target(screenPoint(gesture.max)))return cancel();
             if((expanded()&&py(start.y)>=board.candidates.y)||id.rfind("candidate",0)==0||id.rfind("choice-",0)==0){
                 display.flush(true);
-                if(stamp&&stamp<display.shownCandidates)return cancel();
+                if(stamp&&stamp<display.shownCandidates){
+                    // Repeated page taps are safe only while the same arrow is still live.
+                    if((id!="choice-next"&&id!="choice-prev")||target(start)!=id||target(end)!=id)return cancel();
+                }
                 if(display.power.active()&&id.rfind("candidate",0)==0)++display.power.counters.candidateTaps;
             }
             tap(start);return;
@@ -1321,6 +1329,7 @@ public:
         const int sx=std::min(o.width-1,int(coords.x*o.width));
         const int sy=std::min(o.height-1,int(coords.y*o.height));
         const std::string id=display.hit(sx,sy).value_or("");
+        if(id.rfind("punct-",0)==0&&raw.empty()){screenKey(id.substr(6));return;}
         if(id=="expand"){input.panelVisible=true;browseOrigin.reset();paint();return;}
         if(!raw.empty()&&(view==View::Editor||inputField())&&id.rfind("candidate",0)!=0&&
            id.rfind("choice-",0)!=0&&id!="nav-back"){
@@ -2135,7 +2144,17 @@ private:
         }
     }
     // A capital U is never passed to the ordinary pinyin or Wubi speller.
-    bool radicalActive()const{return !raw.empty()&&raw.front()=='U';}
+    bool learning()const{return isWubi(o.scheme)&&!raw.empty()&&raw.front()=='z'&&!wubiHints.empty();}
+    bool radicalActive()const{return (!raw.empty()&&raw.front()=='U')||learning();}
+    std::vector<std::string> wubiHints;
+    bool loadWubiHints(){
+        if(!wubiHints.empty())return true;
+        std::ifstream file(o.shared+"/wubi-hints.tsv");
+        std::string row;
+        while(std::getline(file,row))wubiHints.push_back(row);
+        if(!file.eof())wubiHints.clear();
+        return !wubiHints.empty();
+    }
     size_t radicalCursor=1;
     std::vector<std::string> radicals,readingHints;
     bool loadRadicals(){
@@ -2151,14 +2170,24 @@ private:
         readingHints.clear();
         if(raw.size()==1)return page;
         const auto prefix=raw.substr(1)+"\t";
-        auto it=std::lower_bound(radicals.begin(),radicals.end(),prefix);
-        for(;it!=radicals.end()&&it->compare(0,prefix.size(),prefix)==0;++it){
+        const auto& table=learning()?wubiHints:radicals;
+        auto it=std::lower_bound(table.begin(),table.end(),prefix,[](const auto& row,const auto& key){
+            return row.compare(0,key.size(),key)<0;
+        });
+        for(;it!=table.end()&&it->compare(0,prefix.size(),prefix)==0;++it){
             const auto split=it->find('\t',prefix.size());
             if(split==std::string::npos)continue;
+            auto hint=it->substr(split+1);
+            if(learning()){
+                const auto tab=hint.find('\t');
+                if(tab==hint.npos)continue;
+                hint=o.scheme==InputScheme::Wubi86?hint.substr(0,tab):hint.substr(tab+1);
+                if(hint.empty())continue;
+            }
             if(offset>0){--offset;continue;}
             if(int(page.candidates.size())==count){page.more=true;break;}
             page.candidates.push_back(it->substr(prefix.size(),split-prefix.size()));
-            readingHints.push_back(it->substr(split+1));
+            readingHints.push_back(hint);
         }
         return page;
     }
@@ -3586,7 +3615,9 @@ private:
         };
         const int inset=o.compact()?10:24;
         const bool strip=touchPanel||(docked&&o.refresh);
-        const int paneW=strip?w-20:std::min(w-2*inset,900),inner=paneW-20;
+        const int paneW=strip?w-20:std::min(w-2*inset,900);
+        const int arrow=touchPanel?std::max(w/12,lh()*2):0;
+        const int inner=paneW-20-(raw.empty()?0:2*arrow);
         constexpr int maxChoices=5;
         if(!raw.empty())composition=radicalActive()?radicalPage(candidatePages.back(),maxChoices):available?rime.snapshot(candidatePages.back(),maxChoices):Composition{raw,raw,{},false};
         const int paneH=touchPanel?board.candidates.height:candidateHeight();
@@ -3600,7 +3631,14 @@ private:
             return layoutText(text,std::max(1,width-display.measure("…",!touchPanel)),metrics).rows.front().text+"…";
         };
         if(strip&&raw.empty()){
-            add("pre","",{x+10,y+4,inner,rowh},68);
+            if(touchPanel){
+                const std::string keys="?!:;\"'()/";
+                const char* labels[]={"？","！","：","；","“ ”","‘ ’","（","）","/"};
+                const int n=int(keys.size());
+                for(int i=0;i<n;++i)
+                    button(frame,"punct-"+keys.substr(i,1),directInput()?keys.substr(i,1):labels[i],
+                           {x+10+i*inner/n,y+3,inner/n,paneH-6},false);
+            }else add("pre","",{x+10,y+4,inner,rowh},68);
             return;
         }
         const int choiceY=y+rowh+(touchPanel?5:9);
@@ -3611,24 +3649,24 @@ private:
             const auto measured=layoutText(label,inner,metrics).rows;
             const int width=measured.front().width;
             // Leave space for a longer first conversion on narrow screens.
-            const int minSlot=strip?std::min(144,inner/maxChoices):o.compact()?inner/(maxChoices+1):inner/maxChoices;
+            const int minSlot=touchPanel?inner/maxChoices:strip?std::min(144,inner/maxChoices):o.compact()?inner/(maxChoices+1):inner/maxChoices;
             const int slot=std::max(width+16,minSlot);
             const int remaining=inner-used;
             if(visible&&(measured.size()>1||slot>remaining))break;
             if(visible==0&&measured.size()>1)label=fit(label,remaining-8);
             const int left=x+10+used;
             add("candidate"+std::to_string(visible),label,{left,choiceY,std::min(slot,remaining),rowh});
-            if(!visible)add("first-choice","",{left,choiceY+rowh-3,std::min(width,remaining-4),2},0,96);
+            if(!visible)add(touchPanel?"decoration-first-choice":"first-choice","",{left,choiceY+rowh-3,std::min(width,remaining-4),2},0,96);
             used+=std::min(slot,remaining);
             ++visible;
         }
         composition.more=composition.more||visible<int(composition.candidates.size());
         composition.candidates.resize(size_t(visible));
-        if(!visible)add("empty",radicalActive()?(raw.size()==1?"部件全拼，如 liyu":"无匹配，回车输入原文"):"回车输入原文",{x+10,choiceY,inner,rowh});
+        if(!visible)add("empty",radicalActive()?(raw.size()==1?(learning()?"输入单字全拼，如 ni":"部件全拼，如 liyu"):"无匹配，回车输入原文"):"回车输入原文",{x+10,choiceY,inner,rowh});
         const auto number=std::to_string(candidatePages.size());
         const int nav=std::min(inner/5,std::max(25,o.fontPx+8));
         const int pageWidth=std::max(32,display.measure("0",!touchPanel)*4+12);
-        const int controls=x+10+inner-2*nav-pageWidth;
+        const int controls=x+10+inner-(touchPanel?0:2*nav)-pageWidth;
         auto spelling=composition.preedit.empty()?raw:composition.preedit;
         const int budget=controls-x-18;
         if(radicalActive()||(available&&!isWubi(o.scheme))){
@@ -3654,6 +3692,13 @@ private:
             const int aligned=touchPanel?left:left+std::max(0,(width-layoutText(label,width,metrics).rows.front().width)/2);
             add(id,label,{aligned,y+4,left+width-aligned,rowh});
         };
+        if(touchPanel){
+            const int left=x+10+inner;
+            centerText("choice-page",number,controls,pageWidth);
+            if(candidatePages.size()>1)button(frame,"choice-prev","上页",{left,y+3,arrow,paneH-6});
+            if(composition.more)button(frame,"choice-next","下页",{left+arrow,y+3,arrow,paneH-6});
+            return;
+        }
         if(candidatePages.size()>1)centerText("choice-prev","‹",controls,nav);
         if(visible)centerText("choice-page",number,controls+nav,pageWidth);
         if(composition.more)centerText("choice-next","›",controls+nav+pageWidth,nav);
@@ -4020,6 +4065,8 @@ private:
     unsigned previousRotation=0;
     bool wasExpanded=false,wasSymbols=false,wasShift=false;
     KeyboardLayout board;
+    Scene cachedKeys;
+    std::tuple<int,int,int,int,bool,bool,bool,bool,bool,bool,InputScheme,std::string> keyboardState;
     bool symbols=false,shiftOnce=false;
     View previousView=View::Editor;
     bool expanded()const{return screenMode()&&input.panelVisible&&(view==View::Editor||inputField());}
@@ -4030,10 +4077,40 @@ private:
         frame.push_back({"decoration-"+id,fit.text,{box.x+dx,box.y+std::max(1,(box.height-lh())/2),
                          box.width-dx-1,std::min(lh(),box.height-2)}});
     }
+    std::string inputLabel()const{
+        if(directInput())return "英文";
+        switch(o.scheme){
+            case InputScheme::Sogou:return "搜狗双拼";
+            case InputScheme::Natural:return "自然码双拼";
+            case InputScheme::Flypy:return "小鹤双拼";
+            case InputScheme::Wubi86:return "五笔86";
+            case InputScheme::Wubi98:return "五笔98";
+            default:return "全拼";
+        }
+    }
     void paintBoard(Scene& frame){
         if(!expanded())return;
         paintCandidates(frame,0,0,board.top,board.candidates.y+board.candidates.height,true);
-        for(const auto& key:board.keys)button(frame,"key-"+key.id,key.label,key.box);
+        if(cachedKeys.empty())buildKeys(cachedKeys);
+        frame.insert(frame.end(),cachedKeys.begin(),cachedKeys.end());
+    }
+    void buildKeys(Scene& frame){
+        for(const auto& key:board.keys){
+            const auto id="key-"+key.id;
+            const auto b=key.box;
+            const bool tool=b.y+b.height==o.height;
+            const bool function=key.id.size()>1;
+            const int gap=std::max(2,std::min(o.width,o.height)/200);
+            if(!tool){
+                frame.push_back({"bed-"+id,"",b,0,209});
+            }
+            Rect cap=tool?b:Rect{b.x+gap,b.y+gap,b.width-gap*2,b.height-gap*2};
+            button(frame,id,key.id==" "?inputLabel():key.label,cap,false);
+            auto& background=frame[frame.size()-2];
+            auto& label=frame.back();
+            background.bg=label.bg=tool?245:function?232:255;
+            label.bold=!function;
+        }
     }
     void paint(bool clean=false,bool zooming=false,bool typing=false){
         if(documentTrashed&&(view==View::Editor||view==View::Commands||view==View::Rotation))showLibrary();
@@ -4049,7 +4126,12 @@ private:
         }
         wasExpanded=expanded();wasSymbols=symbols;wasShift=shiftOnce;
         if(expanded()){
-            board=keyboardLayout(o.width,o.height,lh(),bodyLh(),symbols,shiftOnce,directInput(),inputField(),!raw.empty(),distractionFree);
+            const auto state=std::make_tuple(o.width,o.height,lh(),bodyLh(),symbols,shiftOnce,directInput(),inputField(),!raw.empty(),distractionFree,o.scheme,std::string(o.font));
+            if(board.keys.empty()||state!=keyboardState){
+                keyboardState=state;
+                cachedKeys.clear();
+                board=keyboardLayout(o.width,o.height,lh(),bodyLh(),symbols,shiftOnce,directInput(),inputField(),!raw.empty(),distractionFree);
+            }
             if(board.bottom-board.top<2*bodyLh()){
                 input.panelVisible=false;
                 flashStatus("空间不足，请缩小字号");
@@ -4097,8 +4179,26 @@ private:
             add("title",layoutText(status.empty()?transientStatus:status,w-2*pad,measure()).rows.front().text,{pad,0,w-2*pad,rowh});
         }else if(expanded()&&!distractionFree){
             const auto title=std::filesystem::path(o.file).stem().string();
-            const auto message=!status.empty()?status:!transientStatus.empty()?transientStatus:title+(modified?"  ·  待保存":"  ·  已保存");
-            add("title",layoutText(message,w-2*pad,measure()).rows.front().text,{pad,std::max(0,(top-rowh)/2),w-2*pad,rowh});
+            if(!counts)counts=countWriting(doc.text());
+            const int y=std::max(0,(top-rowh)/2);
+            int right=w-pad;
+            auto metric=[&](const char* id,const std::string& value){
+                if(value.empty())return;
+                const int span=layoutText(value,w,measure()).rows.front().width+6;
+                if(right-span<pad+4*o.interfacePx())return;
+                right-=span;
+                add(id,value,{right,y,span,rowh},68);
+                right-=o.interfacePx()/2;
+            };
+            metric("save-state",modified?"待保存":"已保存");
+            if(lan.active())metric("transfer",lan.inbox?"可收稿":"可取稿");
+            metric("battery",battery.headerPower());
+            metric("count",std::to_string(amount(*counts))+" "+unit());
+            metric("time",writingTime());
+            const auto message=!status.empty()?status:!transientStatus.empty()?transientStatus:title;
+            const auto lines=layoutText(message,right-pad,measure()).rows;
+            add("title",lines.size()==1?message:layoutText(message,std::max(1,right-pad-o.interfacePx()),measure()).rows.front().text+"…",
+                {pad,y,right-pad,rowh});
             add("topRule","",{pad,top-2,w-2*pad,1},0,144);
         }else if(!distractionFree){
             if(!counts)counts=countWriting(doc.text());
@@ -4179,8 +4279,8 @@ private:
         if(screenMode()&&view==View::Editor&&!expanded()){
             button(frame,"expand","键盘",{w-5*rowh,h-rowh-14,5*rowh-12,rowh+10});
             button(frame,"footer-menu","菜单",{12,h-rowh-14,5*rowh-12,rowh+10});
-            if(!status.empty()||!transientStatus.empty())
-                add("footer",layoutText(status.empty()?transientStatus:status,w-10*rowh,measure()).rows.front().text,
+            const auto summary=inputLabel()+(modified?" · 待保存":" · 已保存");
+            add("footer",layoutText(!status.empty()?status:transientStatus.empty()?summary:transientStatus,w-10*rowh,measure()).rows.front().text,
                     {5*rowh,h-rowh-8,w-10*rowh,rowh});
         }else if(showFooter&&!expanded()){
             add("bottomRule","",{pad,footerTop+5,w-48,1},0,136);

@@ -34,31 +34,31 @@ KeyboardLayout keyboardLayout(int w,int h,int ui,int body,bool symbols,bool shif
     auto letters=[&](std::string_view chars){
         int start=10-int(chars.size());
         for(char ch:chars){
-            const char shown=shift && !symbols?char(ch-'a'+'A'):ch;
+            const char shown=shift && !symbols && ch>='a' && ch<='z'?char(ch-'a'+'A'):ch;
             add(std::string(1,ch),std::string(1,shown),start,start+2,20,row);
             start+=2;
         }
         y+=row;
     };
     letters(symbols?"1234567890":"qwertyuiop");
-    letters(symbols?(shift?"{}<>\\|~^=&":";?/'\"()[]-"):"asdfghjkl");
-    add("Shift",symbols?(shift?"123":"#+="):(shift?"ABC":"abc"),0,3,20,row);
+    letters(symbols?(shift?"{}<>\\|~^=&":";?/'\"()[]-"):"asdfghjkl;");
+    add("Shift",symbols?(shift?"123":"#+="):(shift?"ABC":"↑"),0,3,20,row);
     add("Backspace","退格",17,20,20,row);
     letters(symbols?(shift?"@$%*#_+":"*#_`!:+"):"zxcvbnm");
     add("Symbols",symbols?"ABC":"123",0,3,20,row);
     add("Language",english?"英":"中",3,6,20,row);
-    add(",",",",6,8,20,row);
+    add(",",english?",":"，",6,8,20,row);
     add(" ","空格",8,15,20,row);
-    add(".",".",15,17,20,row);
+    add(".",english?".":"。",15,17,20,row);
     add("Enter",field?"确认":"换行",17,20,20,row);
     y+=row;
     const bool cancel=field||composing;
-    const int count=cancel?6:5;
+    constexpr int count=6;
     add("Menu",field?"返回":"菜单",0,1,count,tools);
     add("Left","←",1,2,count,tools);
     add("Right","→",2,3,count,tools);
     add("Undo","撤销",3,4,count,tools);
-    if(cancel)add("Escape","取消",4,5,count,tools);
+    add(cancel?"Escape":"Library",cancel?"取消":"文稿",4,5,count,tools);
     add("Hide","收起",count-1,count,count,tools);
     return layout;
 }

@@ -60,7 +60,7 @@ def main():
     wrapper=out/'backend.o'
     run([zig,'cc',*flags,'-fvisibility=default','-c',ROOT/'native/standalone/fbink_backend.c','-o',wrapper],env=env)
     lib=out/'libkwriter_fbink.so'
-    layout=['-Wl,-T,'+str(ROOT/'native/standalone/legacy.ld')] if args.legacy else []
+    layout=['-Wl,-T,'+str(ROOT/'native/standalone/legacy.ld')]
     run([zig,'cc',*flags,'-shared',*layout,'-Wl,--gc-sections','-Wl,-s','-Wl,-soname,libkwriter_fbink.so',*objects,wrapper,'-lm','-o',lib],env=env)
     # Ship corresponding original source archives and the local wrapper/build sources.
     dist=out/'corresponding-source';dist.mkdir(exist_ok=True)
