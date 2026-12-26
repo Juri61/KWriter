@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'native/standalone'
 BUILD = ROOT / '.build'
 DIST = ROOT / 'dist'
-VERSION = 'KWriter-Native-0.4.0-internal3'
+VERSION = 'KWriter-Native-0.4.0-internal4'
 APP_FILES = ['screen_keyboard.cpp', 'app.cpp', 'core.cpp', 'scene.cpp', 'document_store.cpp', 'input_evdev.cpp', 'touch_evdev.cpp', 'rime_client.cpp', 'lan_export.cpp', 'writing_history.cpp', 'third_party/qrcodegen/qrcodegen.cpp']
 COMPILED = ('default.yaml', 'kwriter.table.bin', 'kwriter.reverse.bin',
             'kwriter_full.prism.bin', 'kwriter_sogou.prism.bin', 'kwriter_flypy.prism.bin', 'kwriter_natural.prism.bin',
@@ -172,6 +172,9 @@ def main():
     install['LICENSES/GPL-3.0.txt'] = ROOT / 'LICENSE'
     install['LICENSES/AGPL-3.0-only.txt'] = ROOT / 'LICENSES/AGPL-3.0-only.txt'
     install[install_root + 'LICENSE.FBInk'] = fbink / 'corresponding-source/FBInk-LICENSE'
+    skk = BASE / 'third_party/skk'
+    install[install_root + 'kanji.tsv'] = skk / 'kanji.tsv'
+    install[install_root + 'licenses/SKK.txt'] = skk / 'NOTICE.txt'
     qr = BASE / 'third_party/qrcodegen'
     install[install_root + 'licenses/QR-Code-generator-MIT.txt'] = qr / 'LICENSE'
     for license_file in (ROOT / 'native/rime_bridge/licenses').iterdir():
@@ -210,9 +213,9 @@ def main():
         source[path] = ROOT / path
     install['START-HERE.zh-CN.md'] = ROOT / 'docs/START-HERE.zh-CN.md'
     install = {key:p for key,p in install.items() if not (p.parent == shared and (p.suffix == '.yaml' or p.name == 'source-manifest.json'))}
-    files = [archive('KWriter-0.4.0-internal3-Kindle.zip', install)]
+    files = [archive('KWriter-0.4.0-internal4-Kindle.zip', install)]
     if not options.install_only:
-        files.append(archive('KWriter-0.4.0-internal3-Desktop.zip',desktop))
+        files.append(archive('KWriter-0.4.0-internal4-Desktop.zip',desktop))
         files.append(archive(VERSION + '-source.zip', source))
     (DIST / (VERSION + '-SHA256SUMS.txt')).write_text(''.join(
         hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.name + '\n' for path in files))

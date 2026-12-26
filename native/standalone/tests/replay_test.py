@@ -41,6 +41,20 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     run(['Ctrl+n',*('abcdefghij'*7)],*ui_args)
     assert '新建文稿' in ui_text() and ''.join(ui_text()[1:]).startswith('abcdefghij'*7),ui_text()
     del os.environ['KWRITER_LOCALE']
+    skk = Path(__file__).resolve().parents[1]/'third_party/skk'
+    jp = root/'jp.md'
+    jp_args = ('--root',str(skk),'--file',str(jp))
+    romaji = ['Ctrl+Shift+Space']*6
+    run([*romaji,*'kanji','3',*'nihongo','Tab','Space',*'gakkou','3',
+         *'taberu','3',*'ikimasu','3',*'kyou','Escape',*'susi','3'],*jp_args)
+    assert jp.read_text()=='漢字日本語学校食べる行きます寿司', jp.read_text()
+    run([*romaji,*'kanji','PageDown','1',*'kanji','PageDown','PageUp','4',
+         *'kanjx','Backspace','i','3'],*jp_args)
+    assert jp.read_text().endswith('感じ幹事漢字'),jp.read_text()
+    run([*romaji,'Disconnect',*['TapTarget key-'+c for c in 'kanji'],
+         'StaleTap candidate2','TapTarget candidate2'],*jp_args,'--width','600','--height','800')
+    assert jp.read_text().endswith('幹事漢字漢字')
+    print('Japanese dictionary, okurigana, paging, touch, editing and cancellation PASS')
     touch_file = root/'触摸.md'
     chinese = [tap(x,y) for x,y in [(420,666),(450,546),(330,606),(30,606),(510,546)]]
     compact = ('--width','600','--height','800','--file',str(touch_file))

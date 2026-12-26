@@ -7,6 +7,8 @@ namespace kwriter {
 struct Element {
     std::string id,text;Rect box;int fg=0,bg=255;bool border=false,bold=false,bodyFont=false;
     bool italic=false,strike=false,exactAdvance=false;
+    Rect touchBox{}; // Optional larger target, independent of painted bounds.
+    const Rect& target()const{return touchBox.empty()?box:touchBox;}
     bool operator==(const Element& other)const;
 };
 using Scene=std::vector<Element>;

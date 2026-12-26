@@ -1,4 +1,4 @@
-#include "romaji.hpp"
+#include "kanji.hpp"
 #include "locale_ui.hpp"
 #include "input_source.hpp"
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -479,14 +479,14 @@ public:
     std::optional<std::string> hit(int x,int y)const{
         for(auto it=last_.rbegin();it!=last_.rend();++it){
             if(it->id.rfind("decoration-",0)==0)continue;
-            const auto& box=it->box;
+            const auto& box=it->target();
             if(x>=box.x&&y>=box.y&&x<box.x+box.width&&y<box.y+box.height)return it->id;
         }
         return std::nullopt;
     }
 #ifdef KWRITER_HEADLESS
     kw::TouchPoint center(const std::string& id)const{
-        for(const auto& e:last_)if(e.id==id)return {(e.box.x+e.box.width*.5)/o_.width,(e.box.y+e.box.height*.5)/o_.height};
+        for(const auto& e:last_)if(e.id==id)return {(e.target().x+e.target().width*.5)/o_.width,(e.target().y+e.target().height*.5)/o_.height};
         throw std::runtime_error("missing touch target "+id);
     }
 #endif
@@ -797,7 +797,7 @@ private:
             auto both=unite(upper,lower);
             // Two markers cost more than one. Split only for substantial savings.
             if(o_.refresh&&!upper.empty()&&!lower.empty()&&upper.y+upper.height<=lower.y&&
-               (area(upper)+area(lower))*10<area(both)*7)damage={upper,lower};
+               (area(upper)+area(lower))*10<area(both)*(keyboardY?5:7))damage={upper,lower};
             else damage.assign(1,both);
             if(power.active())power.counters.panelBudget+=area(panel);
         }else if(stable&&dock){
@@ -808,7 +808,10 @@ private:
             for(auto d:damage)if(intersects(d,panel)){
                 bounds=unite(bounds,d);pixels+=area(d);
             }
-            if(!bounds.empty()&&uint64_t(area(bounds))*4<=pixels*5){
+            // The idle punctuation row has nine separate ink boxes. A single
+            // strip request is cheaper than waking the driver for every mark.
+            const bool toggle=keyboardY&&composing(scene)!=composing(last_);
+            if(!bounds.empty()&&(toggle||uint64_t(area(bounds))*4<=pixels*5)){
                 damage.erase(std::remove_if(damage.begin(),damage.end(),[&](Rect d){
                     return intersects(d,panel);
                 }),damage.end());
@@ -1163,8 +1166,15 @@ public:
                     else if(key=="Delete"){if(radicalCursor<raw.size())raw.erase(radicalCursor,1);}
                     else if(key=="Backspace"){if(radicalCursor)raw.erase(--radicalCursor,1);}
                     else if(key=="Enter"){finishLiteral();paint();return;}
-                    else if(text=="2"){auto value=kana(raw,true);clear();insert(value);paint();return;}
-                    else if(text=="1"){finishLiteral();paint();return;}
+                    else if(text.size()==1&&text[0]>='1'&&text[0]<='5'){
+                        select(text[0]-'1');paint();return;
+                    }else if(key=="Tab"){
+                        const auto& words=japanese.lookup(o.root,raw);
+                        if(words.size()>2&&candidatePages.back()<2){
+                            resetCandidates();candidatePages.push_back(2);
+                        }else turnCandidates(true);
+                        paint();return;
+                    }
                     else if(text==" "){select(0);paint();return;}
                     else if(key=="PageUp"||key=="PageDown"||key=="Up"||key=="Down"||text=="="){
                         turnCandidates(key=="PageDown"||key=="Down"||text=="=");paint();return;
@@ -2210,6 +2220,7 @@ private:
     }
     // A capital U is never passed to the ordinary pinyin or Wubi speller.
     bool learning()const{return isWubi(o.scheme)&&!raw.empty()&&raw.front()=='z'&&!wubiHints.empty();}
+    KanjiDictionary japanese;
     bool japaneseActive()const{return o.scheme==InputScheme::Japanese&&!raw.empty();}
     bool radicalActive()const{return japaneseActive()||(!raw.empty()&&raw.front()=='U')||learning();}
     std::vector<std::string> wubiHints;
@@ -2235,8 +2246,9 @@ private:
         Composition page{raw,raw,{},false,radicalCursor};
         readingHints.clear();
         if(japaneseActive()){
-            for(int i=offset;i<2&&i<offset+count;++i)page.candidates.push_back(kana(raw,i==1));
-            page.more=offset+count<2;
+            const auto& words=japanese.lookup(o.root,raw);
+            for(int i=offset;i<int(words.size())&&i<offset+count;++i)page.candidates.push_back(words[i]);
+            page.more=offset+count<int(words.size());
             return page;
         }
         if(raw.size()==1)return page;
@@ -3733,6 +3745,7 @@ private:
             }else add("pre","",{x+10,y+4,inner,rowh},68);
             return;
         }
+        const int inkHeight=touchPanel?std::min(rowh,lh()):rowh;
         const int choiceY=y+rowh+(touchPanel?5:9);
         int used=0,visible=0;
         for(const auto& candidate:composition.candidates){
@@ -3747,8 +3760,9 @@ private:
             if(visible&&(measured.size()>1||slot>remaining))break;
             if(visible==0&&measured.size()>1)label=fit(label,remaining-8);
             const int left=x+10+used;
-            add("candidate"+std::to_string(visible),label,{left,choiceY,std::min(slot,remaining),rowh});
-            if(!visible)add(touchPanel?"decoration-first-choice":"first-choice","",{left,choiceY+rowh-3,std::min(width,remaining-4),2},0,touchPanel?0:96);
+            add("candidate"+std::to_string(visible),label,{left,choiceY,std::min(slot,remaining),inkHeight});
+            if(touchPanel)frame.back().touchBox={left,choiceY,std::min(slot,remaining),rowh};
+            if(!visible)add(touchPanel?"decoration-first-choice":"first-choice","",{left,choiceY+inkHeight-3,std::min(width,remaining-4),2},0,touchPanel?0:96);
             used+=std::min(slot,remaining);
             ++visible;
         }
@@ -3779,7 +3793,7 @@ private:
             if(start)spelling="…"+spelling.substr(start);
         }
         if(rime.correcting())spelling=tr("纠错 ","Correct ")+spelling;
-        add("pre",fit(spelling,budget),{x+10,y+4,controls-x-14,rowh},touchPanel||(strip&&o.refresh==2)?0:68);
+        add("pre",fit(spelling,budget),{x+10,y+4+rowh-inkHeight,controls-x-14,inkHeight},touchPanel||(strip&&o.refresh==2)?0:68);
         auto centerText=[&](const char* id,const std::string& label,int left,int width){
             const int aligned=touchPanel?left:left+std::max(0,(width-layoutText(label,width,metrics).rows.front().width)/2);
             add(id,label,{aligned,y+4,left+width-aligned,rowh});
@@ -3805,7 +3819,7 @@ private:
         if(!preview)previewPath.clear();
         readingRows.clear();
         static const char* helpTopics[]={
-        tr("打开文稿　Ctrl+O\n新建文稿　Ctrl+N\n保存退出　Ctrl+Q\n\n中英切换　Ctrl+空格\n拆字　Shift+U 后输入部件全拼，如 liyu → 翊\n切换方案　Ctrl+Shift+空格\n罗马音　1 平假名　2 片假名\n人名间隔号 ·　Ctrl+.\n\n查找　Ctrl+F\n书签　Ctrl+K\n写作统计　Ctrl+J","Open   Ctrl+O\nNew   Ctrl+N\nSave and quit   Ctrl+Q\n\nToggle IME   Ctrl+Space\nComponents   Shift+U then liyu\nNext scheme   Ctrl+Shift+Space\nRomaji   1 Hiragana, 2 Katakana\nMiddle dot   Ctrl+.\n\nFind   Ctrl+F\nBookmark   Ctrl+K\nStats   Ctrl+J"),
+        tr("打开文稿　Ctrl+O\n新建文稿　Ctrl+N\n保存退出　Ctrl+Q\n\n中英切换　Ctrl+空格\n拆字　Shift+U 后输入部件全拼，如 liyu → 翊\n切换方案　Ctrl+Shift+空格\n罗马音　Tab 汉字　数字选词\n人名间隔号 ·　Ctrl+.\n\n查找　Ctrl+F\n书签　Ctrl+K\n写作统计　Ctrl+J","Open   Ctrl+O\nNew   Ctrl+N\nSave and quit   Ctrl+Q\n\nToggle IME   Ctrl+Space\nComponents   Shift+U then liyu\nNext scheme   Ctrl+Shift+Space\nRomaji   Tab Kanji, 1-5 select\nMiddle dot   Ctrl+.\n\nFind   Ctrl+F\nBookmark   Ctrl+K\nStats   Ctrl+J"),
         tr("管理文件　文稿页按 Tab\n移动　M → 目标文件夹 → 空格\n删除　Delete → Enter\n恢复　管理 → 废纸篓\n\n保存失败　Ctrl+Shift+S 另存\n恢复草稿　提示页按 C 另存\n\n分章与历史　菜单 → 文稿工具","Manage   Tab in Files\nMove   M → folder → Space\nDelete   Delete → Enter\nRestore   Manage → Trash\n\nSave a copy   Ctrl+Shift+S\nRecover as a copy   C\n\nChapters and history   Document tools"),
         tr("打开互传　Ctrl+Shift+E\n两端连接同一 Wi-Fi\n\n允许接收　I\n更新快照　U\n打开收件箱　O\n\n回传稿对照　原稿按 Ctrl+D\n逐处合并　M → 空格选中 → V 预览\n保存合稿　R → Y","Open transfer   Ctrl+Shift+E\nUse the same Wi-Fi network\n\nEnable receiving   I\nUpdate snapshot   U\nInbox   O\n\nCompare   Ctrl+D in original\nMerge   M → Space to select → V to preview\nSave   R → Y")
     };
@@ -4157,10 +4171,20 @@ private:
     View previousView=View::Editor;
     bool expanded()const{return screenMode()&&input.panelVisible&&(view==View::Editor||inputField());}
     void button(Scene& frame,const std::string& id,std::string label,Rect box,bool border=true){
-        frame.push_back({id,"",box,0,255,border});
         auto fit=layoutText(label,std::max(1,box.width-4),measure()).rows.front();
         if(fit.text!=label&&id=="nav-exit")fit=layoutText(tr("退出","Quit"),box.width-4,measure()).rows.front();
         int dx=std::max(2,(box.width-fit.width)/2);
+        // These controls sit on white backing. Only the label changes when
+        // a composition starts or ends. Keep the full box for hit testing.
+        if(!border&&(id.rfind("punct-",0)==0||id.rfind("choice-",0)==0||
+                     id=="key-Escape"||id=="key-Library")){
+            Rect ink{box.x+dx,box.y+std::max(1,(box.height-lh())/2),
+                     std::min(box.width-dx-1,fit.width+4),std::min(lh(),box.height-2)};
+            frame.push_back({id,fit.text,ink});
+            frame.back().touchBox=box;
+            return;
+        }
+        frame.push_back({id,"",box,0,255,border});
         frame.push_back({"decoration-"+id,fit.text,{box.x+dx,box.y+std::max(1,(box.height-lh())/2),
                          box.width-dx-1,std::min(lh(),box.height-2)}});
     }
