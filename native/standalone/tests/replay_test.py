@@ -109,7 +109,12 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert 'Rescue copy verified' in result.stderr and rescue.read_text()=='原'
     assert (root/'救援稿-1.md').read_text()=='已有' and (root/'救援稿-2.md').read_text()=='原A'
     assert (root/'.rescue.md.native-recovery').read_text()=='原A'
-    for w,h in [(600,800),(800,600),(1072,1448),(1448,1072)]:
+    for w,h in [(600,800),(800,600),(1072,1448),(1448,1072),(1272,1696),(1696,1272)]:
+        screen=root/f'screen-{w}.md'
+        run(['Disconnect',*['TapTarget key-'+c for c in 'nihao'],'TapTarget candidate0',
+             'TapTarget key-Hide','TapTarget expand','TapTarget key-Language','TapTarget key-a'],
+            '--width',str(w),'--height',str(h),'--file',str(screen))
+        assert screen.read_text()=='你好a', (w,h,screen.read_text())
         for font in [28,42,64]:
             last=root/'long-screen.md'
             last.write_text('测试文字。\n'*99)
@@ -122,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
             for box in items.values():
                 assert int(box.get('x'))+int(box.get('width'))<=w and int(box.get('y'))+int(box.get('height'))<=h
             (root/'.long-screen.md.native-recovery').unlink(missing_ok=True)
-    print('Touch replay: six schemes, page selection, 100 static keys, 12 viewport cases and rescue PASS')
+    print('Touch replay: six schemes, page selection, 100 static keys, 18 viewport cases and rescue PASS')
     for index,scheme in enumerate(('全拼','搜狗双拼','小鹤双拼','自然码双拼','五笔86','五笔98')):
         learn=root/f'learn{index}.md'
         options=('--file',str(learn),'--preview',str(preview),'--width','600','--height','800')

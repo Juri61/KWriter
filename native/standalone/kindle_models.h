@@ -7,6 +7,11 @@
 // FBInk selects the appropriate EPDC ioctl and waveform for each platform.
 static inline const char *kw_model(const char *code,bool mtk) {
     static const struct { const char *code,*name; bool mtk; } models[]={
+        {"Bourbon","Basic-2014",false},
+        {"Icewine","Voyage",false},
+        {"Muscat","KPW3",false},
+        {"SeaBreeze","Colorsoft",true},
+        {"Julep","Colorsoft-2",true},
         {"Eanab","Basic-2016",false}, {"Jaeger","Basic-2019",false},
         {"Whisky","KO1",false}, {"Cognac","KO2",false},
         {"Stinger","KO3",false}, {"Moonshine","KPW4",false},

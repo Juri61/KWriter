@@ -53,7 +53,7 @@ esac
     probe = launch("--probe")
     assert probe.returncode == 0 and probe.stdout == listing.read_text()
     assert (base / "keyboards.txt").read_text() == probe.stdout
-    for model in ("Basic-2016","Basic-2019","KO1","KO2","KO3","KPW4","Scribe-2022","Scribe-2024","Scribe-2025","Scribe-Colorsoft","KPW5", "Basic-2022", "Basic-2024", "KPW6", "outside the test batch"):
+    for model in ("Basic-2014","Voyage","KPW3","Colorsoft","Colorsoft-2","Basic-2016","Basic-2019","KO1","KO2","KO3","KPW4","Scribe-2022","Scribe-2024","Scribe-2025","Scribe-Colorsoft","KPW5", "Basic-2022", "Basic-2024", "KPW6", "outside the test batch"):
         env["MOCK_DISPLAY"] = model
         display = launch("--check-device")
         assert (display.returncode == 0) == (model != "outside the test batch")
@@ -65,8 +65,9 @@ esac
     mock=source.replace('/lib/ld-linux-armhf.so.3',str(base/'hard')).replace('/lib/ld-linux.so.3',str(base/'soft'))
     (base/'launch.sh').write_text(mock)
     (base/'soft').touch()
-    env['MOCK_DISPLAY']='KO2'
-    assert f'Runtime: {legacy/app.name}' in launch('--check-device').stdout
+    for model in ('Basic-2014','Voyage','KPW3','KO2'):
+        env['MOCK_DISPLAY']=model
+        assert f'Runtime: {legacy/app.name}' in launch('--check-device').stdout
     (base/'hard').touch()
     assert f'Runtime: {app}' in launch('--check-device').stdout
     (base/'launch.sh').write_text(source)
@@ -124,7 +125,7 @@ echo "$1" >> actions
 case "$1" in
   --list-keyboards) cat mock-keyboards; exit "$LIST_STATUS" ;;
   --check-display) echo "$MOCK_DISPLAY" ;;
-  --check-touch) exit "$TOUCH_STATUS" ;;
+  --check-touch) echo "${KWRITER_WARIO_TOUCH:-0}" > legacy-touch; exit "$TOUCH_STATUS" ;;
   --root)
     printf '%s\\n' "$@" > args
     sed 's/100$/101/' proc/42/stat > changed && mv changed proc/42/stat
@@ -166,6 +167,11 @@ esac
         assert not (base / "kwriter-native-session").exists()
         return actions
 
+    for model in ("Basic-2014","Voyage","KPW3","Colorsoft","Colorsoft-2","KPW6"):
+        env["MOCK_DISPLAY"]=f"Display: {model} (test), 8 bpp"
+        session()
+        assert (base/"legacy-touch").read_text().strip()==("1" if model in ("Basic-2014","Voyage","KPW3") else "0")
+    env["MOCK_DISPLAY"]="KO2"
     session("/dev/input/event5\t001\n", "1", touch=2, refused=True)
     session(many.replace("Other keyboard", "Test keyboard"), "Test keyboard", touch=2, refused=True)
     for mode in ("--scriptlet", "--experimental-pause-ui", "--experimental-recover"):

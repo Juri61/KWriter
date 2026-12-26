@@ -2,6 +2,7 @@
 #include "touch_evdev.hpp"
 #ifdef __linux__
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <dirent.h>
@@ -37,12 +38,20 @@ bool fingerOnly(int fd){
 }
 
 // Read current slot data instead of assuming the first events include all axes.
-int snapshot(int fd,TouchDecoder& decoder){
+bool unsupportedQuery(){return errno==EINVAL||errno==ENOTTY;}
+int snapshot(int fd,TouchDecoder& decoder,bool single=false){
+    const char* mode=std::getenv("KWRITER_WARIO_TOUCH");
+    const bool legacy=mode&&std::strcmp(mode,"1")==0;
     unsigned long props=0,axes[(ABS_MAX+word)/word]={};
-    if(ioctl(fd,EVIOCGPROP(sizeof(props)),&props)<0||marked(&props,INPUT_PROP_POINTER)||
+    if(ioctl(fd,EVIOCGPROP(sizeof(props)),&props)<0&&!(legacy&&unsupportedQuery()))return 0;
+    if(marked(&props,INPUT_PROP_POINTER)||
        ioctl(fd,EVIOCGBIT(EV_ABS,sizeof(axes)),axes)<0)return 0;
     const bool direct=marked(&props,INPUT_PROP_DIRECT);
-    const bool slots=marked(axes,ABS_MT_SLOT)&&marked(axes,ABS_MT_TRACKING_ID)&&
+    if(legacy&&!direct){
+        input_id id{};
+        if(ioctl(fd,EVIOCGID,&id)<0||id.bustype==BUS_USB||id.bustype==BUS_BLUETOOTH)return 0;
+    }
+    const bool slots=!single&&marked(axes,ABS_MT_SLOT)&&marked(axes,ABS_MT_TRACKING_ID)&&
                      marked(axes,ABS_MT_POSITION_X)&&marked(axes,ABS_MT_POSITION_Y);
     const int xc=slots?ABS_MT_POSITION_X:ABS_X,yc=slots?ABS_MT_POSITION_Y:ABS_Y;
     input_absinfo x{},y{};
@@ -51,7 +60,7 @@ int snapshot(int fd,TouchDecoder& decoder){
     decoder=TouchDecoder(slots,x.minimum,x.maximum,y.minimum,y.maximum);
     if(!slots){
         Keys keys{};
-        if(!direct||ioctl(fd,EVIOCGBIT(EV_KEY,sizeof(keys)),keys)<0||!marked(keys,BTN_TOUCH))return 0;
+        if((!direct&&!legacy)||ioctl(fd,EVIOCGBIT(EV_KEY,sizeof(keys)),keys)<0||!marked(keys,BTN_TOUCH))return 0;
         if(ioctl(fd,EVIOCGKEY(sizeof(keys)),keys)<0)return 0;
         decoder.seed(0,x.value,y.value,marked(keys,BTN_TOUCH));
         return 1;
@@ -61,7 +70,12 @@ int snapshot(int fd,TouchDecoder& decoder){
        slot.value<0||slot.value>slot.maximum)return 0;
     using Values=int[TouchDecoder::capacity+1];
     Values xs{xc},ys{yc},ids{ABS_MT_TRACKING_ID};
-    for(auto values:{xs,ys,ids})if(ioctl(fd,EVIOCGMTSLOTS(sizeof(Values)),values)<0)return 0;
+    for(auto values:{xs,ys,ids})if(ioctl(fd,EVIOCGMTSLOTS(sizeof(Values)),values)<0){
+        // Older kernels may expose slots without the snapshot ioctl. Require
+        // independent ABS_X/Y ranges and BTN_TOUCH state for single touch.
+        if(legacy&&unsupportedQuery())return snapshot(fd,decoder,true);
+        return 0;
+    }
     for(int i=0;i<=slot.maximum;++i)decoder.seed(i,xs[i+1],ys[i+1],ids[i+1]>=0);
     decoder.select(slot.value);
     return direct?3:2;

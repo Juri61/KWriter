@@ -47,10 +47,10 @@ int main(){
     auto landscape=keyboardLayout(800,600,28,40,false,false,false,false,false,false);
     assert(landscape.top==36 && landscape.bottom==304 && landscape.candidates.height==64);
     assert(landscape.keys.front().box.height==48 && landscape.keys.back().box.height==40);
-    for(int width:{600,1072})for(int rotation=0;rotation<4;++rotation){
-        const int height=width==600?800:1448;
+    for(int width:{600,1072,1272})for(int rotation=0;rotation<4;++rotation){
+        const int height=width==600?800:width==1272?1696:1448;
         for(int px:{28,42,64})for(bool focus:{false,true})
             check(rotation%2?height:width,rotation%2?width:height,width==600?28:44,px*3/2,focus);
     }
-    std::cout<<"screen_keyboard: 768 layout and hit test cases passed\n";
+    std::cout<<"screen_keyboard: 1152 layout and hit test cases passed\n";
 }

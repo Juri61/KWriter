@@ -6,9 +6,9 @@
 
 用手指或实体键盘在 Kindle 上，离线写日记、整理读书笔记或起草小说。KWriter 是独立运行的开源编辑器，能编辑 Markdown 和纯文本，支持中文输入、只读预览、文稿管理和写作统计。想在电脑上继续写，可以用配套的 KWriter Keep 与 Obsidian 手动互传。
 
-第四轮测试请整套覆盖 extensions/kwriter-native，包括根目录下的主程序和两个 .so 文件。空格键显示当前输入方案，点按仍可输入空格或选词。五笔模式下用 z 加全拼查看单字编码，选字只写入汉字。候选区右侧点页码两边的 < 和 > 翻页。
+第五轮测试请整套覆盖 extensions/kwriter-native，包括根目录下的主程序和两个 .so 文件。空格键显示当前输入方案，点按仍可输入空格或选词。五笔模式下用 z 加全拼查看单字编码，选字只写入汉字。候选区右侧点页码两边的 < 和 > 翻页。
 
-这是 0.4.0 internal4 内部测试版，尚待 Kindle 8 真机确认。升级前请备份 KWriterNative，保留原安装包。请整套更新，尤其要同时替换 kindlepw2 下的主程序和两个库。桌面工具沿用 0.3.35。
+这是 0.4.0 internal5 内部测试版，新增机型尚待真机确认。升级前请备份 KWriterNative，保留原安装包。请整套更新，尤其要同时替换 kindlepw2 下的主程序和两个库。桌面工具沿用 0.3.35。
 
 ## 界面、输入和字体
 
@@ -19,13 +19,15 @@
 ## 先确认设备和键盘
 
 1. 在「设置 → 设备选项 → 设备信息」查看型号和固件。需要已有越狱环境，可运行书库 Scriptlet 或 KUAL。原厂系统直接复制文件无法启动。本包不含越狱工具，也无需通过 KOReader 启动。
-2. 程序适配范围包括基础款 558（2016）、青春版（2019）、2022 和 2024，Paperwhite 4、5、5 SE、6，Oasis 一至三代和 Scribe 2022、2024、2025、Colorsoft。部分机型尚待实测，Scribe 不支持手写。显示适配和键盘兼容需分别核对。
+2. 本轮新增 Kindle 7（2014 基础款）、Voyage、Paperwhite 3 和普通 Colorsoft 的触屏测试支持。无需连接蓝牙键盘。Colorsoft 沿用黑白界面，Voyage 请用屏幕翻页。请先检查设备，再用副本文稿测试点按、选字、收起和展开键盘、保存退出。
+
+   其他适配机型包括基础款 558（2016）、青春版（2019）、2022 和 2024，Paperwhite 4、5、5 SE、6，Oasis 一至三代和 Scribe 2022、2024、2025、Colorsoft。部分机型尚待实测，Scribe 不支持手写。显示适配和键盘兼容需分别核对。
 3. 使用蓝牙键盘需另装 Kindle HID Passthrough（KHP）。先查看 [KHP 兼容表](https://github.com/zampierilucas/kindle-hid-passthrough/blob/main/docs/compatibility.md)，按安装包的 KHP.zh-CN.md 配置，在 BTManager 确认能连接。KHP 可能影响蓝牙音频，请先了解恢复步骤。已有可用键盘连接可跳过安装。
 
 ## 用 USB 安装或升级
 
 1. 退出 KWriter 和 KOReader。升级前，把 Kindle 根目录下的 `KWriterNative/` 连同隐藏文件备份到电脑。自定义字体和设置如放在扩展目录，也请备份。
-2. 在电脑解压 `KWriter-0.4.0-internal4-Kindle.zip`。如果已看到 extensions 和 documents，直接进行下一步。
+2. 在电脑解压 `KWriter-0.4.0-internal5-Kindle.zip`。如果已看到 extensions 和 documents，直接进行下一步。
 3. 通过 USB 连接 Kindle。将以下两项复制到 Kindle 根目录下的对应位置，合并同名目录，保留其他插件、书籍和设置。请勿整目录替换或多套一层文件夹。
 
 | 安装包中的项目 | Kindle 存储中的最终位置 |

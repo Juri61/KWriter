@@ -44,6 +44,10 @@ check_display() {
     *"Display: KO"[123]" ("*) export KWRITER_OASIS=1 ;;
     *) unset KWRITER_OASIS ;;
   esac
+  case "$report" in
+    *"Display: Basic-2014 ("*|*"Display: Voyage ("*|*"Display: KPW3 ("*) export KWRITER_WARIO_TOUCH=1 ;;
+    *) unset KWRITER_WARIO_TOUCH ;;
+  esac
   return "$result"
 }
 if [ "$MODE" = --check-device ]; then

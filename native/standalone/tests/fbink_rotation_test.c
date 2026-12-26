@@ -34,7 +34,7 @@ int main(void)
 {
     assert(!strcmp(kw_model("Eanab",false),"Basic-2016"));
     assert(!strcmp(kw_model("Jaeger",false),"Basic-2019"));
-    assert(!kw_model("Eanab",true)&&!kw_model("Jaeger",true)&&!kw_model("Bourbon",false));
+    assert(!kw_model("Eanab",true)&&!kw_model("Jaeger",true));
     assert(!strcmp(kw_model("Whisky",false),"KO1"));
     assert(!strcmp(kw_model("Cognac",false),"KO2"));
     assert(!strcmp(kw_model("Stinger",false),"KO3"));
@@ -42,6 +42,12 @@ int main(void)
     assert(kw_model("Barolo",true)&&kw_model("Pisco",true));
     assert(kw_model("Paloma",true)&&kw_model("Calvados",true));
     assert(!kw_model("Unknown",true)&&!kw_model("Stinger",true));
+    assert(!strcmp(kw_model("Bourbon",false),"Basic-2014")&&!kw_model("Bourbon",!false));
+    assert(!strcmp(kw_model("Icewine",false),"Voyage")&&!kw_model("Icewine",!false));
+    assert(!strcmp(kw_model("Muscat",false),"KPW3")&&!kw_model("Muscat",!false));
+    assert(!strcmp(kw_model("SeaBreeze",true),"Colorsoft")&&!kw_model("SeaBreeze",!true));
+    assert(!strcmp(kw_model("Julep",true),"Colorsoft-2")&&!kw_model("Julep",!true));
+    check_screen(600,800);
     check_screen(1264,1680);
     check_screen(1860,2480);
     check_screen(1980,2640);
