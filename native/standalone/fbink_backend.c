@@ -238,6 +238,14 @@ int kw_fbink_text(kw_fbink *c,int x,int y,unsigned w,unsigned h,const char *s,ui
 int kw_fbink_bold(kw_fbink *c,int x,int y,unsigned w,unsigned h,const char *s,uint8_t fg,uint8_t bg){
  return draw_text(c,x,y,w,h,s,fg,bg,1);
 }
+int kw_fbink_key_text(kw_fbink *c,int x,int y,unsigned w,unsigned h,const char *s,uint8_t fg,unsigned px,int corner){
+ FBInkRect r;
+ if(rect(c,x,y,w,h,&r)<0||!s||!px)return -EINVAL;
+ drain(c,&r);
+ FBInkOTConfig ot=c->ot;
+ ot.size_px=px;
+ return kw_internal_fbink_oriented_text(c->fd,&ot,NULL,0,c->width,c->height,c->software,x,y,w,h,s,fg,255,corner?16:8);
+}
 int kw_fbink_text_run(kw_fbink *c,int x,int y,unsigned w,unsigned h,const char *s,uint8_t fg,uint8_t bg,int bold,int italic){
  return draw_text(c,x,y,w,h,s,fg,bg,4|(italic?2:0)|(bold?1:0));
 }

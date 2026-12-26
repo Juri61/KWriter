@@ -3,7 +3,7 @@
 #include <map>
 #include <sstream>
 namespace kwriter {
-bool Element::operator==(const Element& o)const{return id==o.id&&text==o.text&&fg==o.fg&&bg==o.bg&&border==o.border&&bold==o.bold&&bodyFont==o.bodyFont&&italic==o.italic&&strike==o.strike&&exactAdvance==o.exactAdvance&&box.x==o.box.x&&box.y==o.box.y&&box.width==o.box.width&&box.height==o.box.height;}
+bool Element::operator==(const Element& o)const{return keyPx==o.keyPx&&corner==o.corner&&id==o.id&&text==o.text&&fg==o.fg&&bg==o.bg&&border==o.border&&bold==o.bold&&bodyFont==o.bodyFont&&italic==o.italic&&strike==o.strike&&exactAdvance==o.exactAdvance&&box.x==o.box.x&&box.y==o.box.y&&box.width==o.box.width&&box.height==o.box.height;}
 bool intersects(Rect a,Rect b){return !a.empty()&&!b.empty()&&a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height;}
 bool joinableDamage(Rect a,Rect b){
     if(a.empty()||b.empty())return false;
@@ -58,8 +58,10 @@ void closeDamage(std::vector<Rect>& dirty,const Scene& scene,Rect screen){
 namespace {std::string xml(std::string s){std::string out;for(char c:s){if(c=='&')out+="&amp;";else if(c=='<')out+="&lt;";else if(c=='>')out+="&gt;";else if(c=='"')out+="&quot;";else out+=c;}return out;}}
 std::string svgPreview(const Scene& s,int w,int h,int interfacePx,int bodyPx){
     std::ostringstream o;o<<"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""<<w<<"\" height=\""<<h<<"\" viewBox=\"0 0 "<<w<<' '<<h<<"\"><rect width=\""<<w<<"\" height=\""<<h<<"\" fill=\"white\"/>";
-    for(const auto& e:s){const int px=e.bodyFont?bodyPx:interfacePx;o<<"<rect data-id=\""<<xml(e.id)<<"\" x=\""<<e.box.x<<"\" y=\""<<e.box.y<<"\" width=\""<<e.box.width<<"\" height=\""<<e.box.height<<"\" fill=\"rgb("<<e.bg<<','<<e.bg<<','<<e.bg<<")\""<<(e.border?" stroke=\"black\"":"")<<"/>";
-        if(!e.text.empty())o<<"<text x=\""<<e.box.x<<"\" y=\""<<e.box.y+px<<"\" font-family=\"sans-serif\" font-size=\""<<px<<"\""<<(e.bold?" font-weight=\"bold\"":"")<<(e.italic?" font-style=\"italic\"":"")<<(e.strike?" text-decoration=\"line-through\"":"")<<" fill=\"rgb("<<e.fg<<','<<e.fg<<','<<e.fg<<")\">"<<xml(e.text)<<"</text>";
+    for(const auto& e:s){const int px=e.keyPx?e.keyPx:e.bodyFont?bodyPx:interfacePx;o<<"<rect data-id=\""<<xml(e.id)<<"\" x=\""<<e.box.x<<"\" y=\""<<e.box.y<<"\" width=\""<<e.box.width<<"\" height=\""<<e.box.height<<"\" fill=\"rgb("<<e.bg<<','<<e.bg<<','<<e.bg<<")\""<<(e.border?" stroke=\"black\"":"")<<"/>";
+        const int x=e.box.x+(e.corner?e.box.width:e.keyPx?e.box.width/2:0);
+        const int y=e.box.y+(e.corner?e.box.height-px/8:e.keyPx?e.box.height/2+px*3/10:px);
+        if(!e.text.empty())o<<"<text "<<(e.corner?"text-anchor='end' ":e.keyPx?"text-anchor='middle' ":"")<<"x=\""<<x<<"\" y=\""<<y<<"\" font-family=\"sans-serif\" font-size=\""<<px<<"\""<<(e.bold?" font-weight=\"bold\"":"")<<(e.italic?" font-style=\"italic\"":"")<<(e.strike?" text-decoration=\"line-through\"":"")<<" fill=\"rgb("<<e.fg<<','<<e.fg<<','<<e.fg<<")\">"<<xml(e.text)<<"</text>";
     }o<<"</svg>";return o.str();
 }
 }

@@ -40,6 +40,7 @@ int kw_fbink_bold(kw_fbink* c,int x,int y,unsigned w,unsigned h,const char* text
     return kw_fbink_text(c,x,y,w,h,text,fg,bg);
 }
 
+int kw_fbink_key_text(kw_fbink *c,int x,int y,unsigned w,unsigned h,const char *s,uint8_t fg,unsigned,int){return kw_fbink_text(c,x,y,w,h,s,fg,255);}
 int kw_fbink_text_run(kw_fbink* c,int x,int y,unsigned w,unsigned h,const char* text,uint8_t fg,uint8_t bg,int,int){
     return kw_fbink_text(c,x,y,w,h,text,fg,bg);
 }

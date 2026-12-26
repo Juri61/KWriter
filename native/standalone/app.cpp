@@ -719,7 +719,9 @@ private:
                 kw_fbink_use_body_font(fb_,e.bodyFont);
                 auto draw=e.bold?kw_fbink_bold:kw_fbink_text;
                 const auto& box=e.box;
-                const int rc=e.exactAdvance
+                const int rc=e.keyPx
+                    ?kw_fbink_key_text(fb_,box.x,box.y,unsigned(box.width),unsigned(box.height),e.text.c_str(),uint8_t(e.fg),unsigned(e.keyPx),e.corner)
+                    :e.exactAdvance
                     ?kw_fbink_text_run(fb_,box.x,box.y,unsigned(box.width),unsigned(box.height),e.text.c_str(),uint8_t(e.fg),uint8_t(e.bg),e.bold,e.italic)
                     :draw(fb_,box.x,box.y,unsigned(box.width),unsigned(box.height),e.text.c_str(),uint8_t(e.fg),uint8_t(e.bg));
                 if(e.strike&&rc>=0){
@@ -4233,10 +4235,36 @@ private:
             // A single hairline per shared edge. The touch box includes the margins.
             const bool space=key.id==" ";
             const bool japanese=!directInput()&&o.scheme==InputScheme::Japanese;
-            button(frame,id,space?inputLabel():japanese&&key.id=="Language"?tr("日","JP"):
-                   japanese&&key.id==","?"、":key.label,b,false);
-            frame.push_back({"decoration-top-"+id,"",{b.x,b.y,b.width,1},0,0});
-            if(!tool&&b.x)frame.push_back({"decoration-left-"+id,"",{b.x,b.y,1,b.height},0,0});
+            const auto label=japanese&&key.id=="Language"?tr("日","JP"):
+                             japanese&&key.id==","?"、":key.label;
+            const int ui=o.interfacePx();
+            const int pad=std::max(3,b.height/10);
+            Rect ink=b;
+            if(space){
+                ink={b.x+pad,b.y+pad,b.width-2*pad,b.height-2*pad};
+                frame.push_back({"decoration-space-outline","",ink,0,255,true});
+                ink={ink.x+2,ink.y+2,ink.width-4,ink.height-4};
+            }
+            // Keep the changing Files/Cancel label independent of the rule.
+            if(tool){ink.y+=2;ink.height-=4;}
+            const bool single=key.id.size()==1&&!space;
+            const int px=single?std::max(ui,b.height*2/5):std::max(ui,b.height/4);
+            Rect legend=ink;
+            if(space){legend.x+=ink.width/3;legend.width=ink.width-2*(ink.width/3);}
+            frame.push_back({id,label,legend});
+            frame.back().keyPx=std::min(px,legend.height*3/4);
+            frame.back().touchBox=b;
+            if(space){
+                const int small=std::min(ink.height*2/5,std::max(13,ui*2/3));
+                const int right=ink.x+ink.width-pad;
+                const int width=ink.width/3-pad;
+                frame.push_back({"decoration-scheme-hint",inputLabel(),
+                                 {right-width,ink.y+ink.height-pad/2-small,width,small},102});
+                frame.back().keyPx=small;
+                frame.back().corner=true;
+            }
+            if(tool||b.y==board.candidates.y+board.candidates.height)
+                frame.push_back({"decoration-top-"+id,"",{b.x,b.y,b.width,1},0,0});
         }
     }
     void paint(bool clean=false,bool zooming=false,bool typing=false){

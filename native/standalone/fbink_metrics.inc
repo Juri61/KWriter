@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Compiled inside the pinned FBInk translation unit to reuse its loaded font. */
 #include "fbink_rotation.h"
+#include <limits.h>
 void kw_internal_fbink_keep_loaded_font(void)
 {
     /* FBInk clears its global initialization flag when an alternate font
@@ -59,11 +60,39 @@ int kw_internal_fbink_oriented_text(int fd,const FBInkOTConfig *cfg,const FBInkO
     const float scale=stbtt_ScaleForPixelHeight(font,(float)cfg->size_px);
     int asc,desc,gap;
     stbtt_GetFontVMetrics(font,&asc,&desc,&gap);
-    const int baseline=iceilf(scale*(float)asc);
+    int baseline=iceilf(scale*(float)asc);
     FBInkPixel levels[256];
     bool packed[256]={0};
     const bool bold=(style&1)!=0,italic=(style&2)!=0;
     int pen=0;
+    // Key legends use ink bounds, independent of font ascender padding.
+    if((style&24)&&*text){
+        int left=INT_MAX,right=INT_MIN,top=INT_MAX,bottom=INT_MIN,advance=0;
+        for(size_t at=0;text[at];){
+            const int cp=(int)u8_nextchar2(text,&at);
+            int l,t,r,b;
+            stbtt_GetCodepointBitmapBox(font,cp,scale,scale,&l,&t,&r,&b);
+            if(advance+l<left)left=advance+l;
+            if(advance+r>right)right=advance+r;
+            if(t<top)top=t;
+            if(b>bottom)bottom=b;
+            advance+=kw_internal_fbink_advance(cfg,(unsigned)cp);
+        }
+        // Align the x-height of lowercase keys, including ascenders and tails.
+        if(text[0]>='a'&&text[0]<='z'&&!text[1]){
+            int t,b;
+            stbtt_GetCodepointBitmapBox(font,'x',scale,scale,NULL,&t,NULL,&b);
+            baseline=((int)h-t-b)/2;
+        }else baseline=(style&16)?(int)h-bottom:((int)h-top-bottom)/2;
+        pen=(style&16)?(int)w-right:((int)w-left-right)/2;
+        if(right-left>(int)w||bottom-top>(int)h){
+            FBInkOTConfig smaller=*cfg;
+            if(smaller.size_px<=8)return -ENOSPC;
+            smaller.size_px-=1;
+            return kw_internal_fbink_oriented_text(fd,&smaller,fallback,fallback_count,physical_w,physical_h,
+                                                   rotation,x,y,w,h,text,fg,bg,style);
+        }
+    }
     for(size_t at=0;text[at]&&pen<(int)w;){
         const int cp=(int)u8_nextchar2(text,&at);
         FBInkOTConfig face=*cfg;

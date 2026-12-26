@@ -33,6 +33,7 @@ int kw_fbink_ink_edge(kw_fbink *ctx,uint32_t codepoint,int right);
 int kw_fbink_measure(kw_fbink *ctx, const char *utf8, unsigned *width, unsigned *height);
 int kw_fbink_text(kw_fbink *ctx, int x, int y, unsigned width, unsigned height, const char *utf8, uint8_t fg_gray, uint8_t bg_gray);
 int kw_fbink_bold(kw_fbink *ctx,int x,int y,unsigned width,unsigned height,const char *utf8,uint8_t fg_gray,uint8_t bg_gray);
+int kw_fbink_key_text(kw_fbink *c,int x,int y,unsigned w,unsigned h,const char *s,uint8_t fg,unsigned px,int corner);
 int kw_fbink_text_run(kw_fbink *ctx,int x,int y,unsigned width,unsigned height,const char *utf8,uint8_t fg_gray,uint8_t bg_gray,int bold,int italic);
 unsigned kw_fbink_touch_rotation(kw_fbink *ctx);
 int kw_fbink_fill(kw_fbink *ctx, int x, int y, unsigned width, unsigned height, uint8_t gray);

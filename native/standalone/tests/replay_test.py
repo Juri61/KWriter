@@ -135,6 +135,15 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
             caret=items['caret']
             assert int(caret.get('y'))+int(caret.get('height'))<=int(items['panel'].get('y'))
             assert 'key-Enter' in items
+            outline=items['decoration-space-outline']
+            hint=items['decoration-scheme-hint']
+            assert outline.get('stroke')=='black' and 'decoration-left-key-q' not in items
+            assert int(hint.get('x'))>=int(items['key- '].get('x'))+int(items['key- '].get('width'))
+            assert int(hint.get('y'))>int(outline.get('y'))+int(outline.get('height'))//2
+            labels={t.text:t for t in ET.parse(preview).findall('s:text',ns)}
+            assert labels['空格'].get('text-anchor')=='middle'
+            assert labels['全拼'].get('text-anchor')=='end' and labels['全拼'].get('fill')=='rgb(102,102,102)'
+            assert int(labels['全拼'].get('font-size'))<int(labels['空格'].get('font-size'))
             for box in items.values():
                 assert int(box.get('x'))+int(box.get('width'))<=w and int(box.get('y'))+int(box.get('height'))<=h
             (root/'.long-screen.md.native-recovery').unlink(missing_ok=True)
