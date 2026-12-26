@@ -30,7 +30,7 @@ static void check(int w,int h,int ui,int body,bool focus){
                 assert(a.x+a.width<=b.x || b.x+b.width<=a.x || a.y+a.height<=b.y || b.y+b.height<=a.y);
             }
         }
-        for(auto id:{"Shift","Backspace","Symbols","Language",","," ",".","Enter","Menu","Left","Right","Undo","Hide"})
+        for(auto id:{"Shift","Backspace","Symbols","Language",","," ",".","Enter","Menu","Scheme","Left","Right","Undo","Hide"})
             assert(ids.count(id));
         if(!symbols)assert(ids.count(";"));
         assert(ids.count("Escape")==unsigned(field||composing));
@@ -44,6 +44,7 @@ int main(){
     assert(portrait.top==44 && portrait.bottom==432 && portrait.candidates.height==84);
     assert(portrait.hit(30,546)=="q" && portrait.hit(60,546)=="w");
     assert(portrait.hit(555,666)=="Backspace" && portrait.hit(345,726)==" " && portrait.hit(540,778)=="Hide");
+    assert(portrait.hit(150,778)=="Scheme" && portrait.hit(240,778)=="Left");
     auto landscape=keyboardLayout(800,600,28,40,false,false,false,false,false,false);
     assert(landscape.top==36 && landscape.bottom==304 && landscape.candidates.height==64);
     assert(landscape.keys.front().box.height==48 && landscape.keys.back().box.height==40);

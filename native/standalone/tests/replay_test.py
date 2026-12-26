@@ -37,7 +37,18 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     run(['Disconnect','TapTarget key-Menu','TapTarget window-row-6','TapTarget window-row-5',
          'TapTarget window-row-6',*['TapTarget key-'+c for c in 'kyou'],'TapTarget candidate0'],*ui_args)
     assert (root/'ui.md').read_text()=='きょう'
+    run(['Disconnect'],*ui_args)
+    assert 'IME' in ui_text()
     os.environ['KWRITER_LOCALE']='zh_CN'
+    quick=root/'quick.md'
+    quick_args=('--width','600','--height','800','--file',str(quick),'--preview',str(ui))
+    run(['Disconnect',tap(150,778),'TapTarget window-row-6',*['TapTarget key-'+c for c in 'kyou'],
+         'TapTarget candidate0','TapTarget key-Scheme','TapTarget window-row-0',
+         'TapTarget key-n','TapTarget key-Scheme',*['TapTarget key-'+c for c in 'ihao'],'TapTarget candidate0'],*quick_args)
+    assert quick.read_text()=='きょう你好' and '输入法' in ui_text(),(quick.read_text(),ui_text())
+    run(['Disconnect','Ctrl+n','a','TapTarget key-Scheme','Escape','b','TapTarget key-Scheme',
+         'TapTarget window-row-6','TapTarget key-k','TapTarget key-a','TapTarget candidate0'],*quick_args)
+    assert '新建文稿' in ui_text() and 'abか' in ''.join(ui_text()),ui_text()
     run(['Ctrl+n',*('abcdefghij'*7)],*ui_args)
     assert '新建文稿' in ui_text() and ''.join(ui_text()[1:]).startswith('abcdefghij'*7),ui_text()
     del os.environ['KWRITER_LOCALE']

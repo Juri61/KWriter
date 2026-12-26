@@ -1312,12 +1312,13 @@ public:
         if(key=="Hide"){input.panelVisible=false;browseOrigin.reset();paint();return;}
         if(key=="Symbols"){symbols=!symbols;shiftOnce=false;paint();return;}
         if(key=="Shift"){shiftOnce=!shiftOnce;paint();return;}
-        if(!raw.empty()&&(key=="Menu"||key=="Language"||key=="Undo")){
+        if(!raw.empty()&&(key=="Menu"||key=="Scheme"||key=="Language"||key=="Undo")){
             flashStatus(tr("请先选词或取消","Select or cancel first"));paint();return;
         }
         kw::KeyEvent e;
         e.pressed=true;
         e.key=key;
+        if(key=="Scheme"){openSchemes();paint();return;}
         if(key=="Language"){e.key=" ";e.ctrl=true;}
         else if(key=="Undo"){
             if(inputField()){field.undo();paint();return;}
@@ -1646,6 +1647,8 @@ private:
     bool distractionFree=false;
     enum class View { Editor, Commands, Position, Stats, NewFolder, Library, MoveDocument, TrashDocument, NewFile, CopyFile, Rotation, Recover, Find, ReplaceQuery, ReplaceWith, Outline, Cards, NewCard, Read, Typography, Fonts, Schemes, Export, Shelf, Query, Rename, Split, Goal };
     View view=View::Editor,newFileBack=View::Editor;
+    View schemeBack=View::Editor;
+    int schemeBackSelection=0;
     std::vector<std::filesystem::path> files;
     std::filesystem::path pendingPath,managedFile,moveOrigin;
     bool documentTrashed=false;
@@ -1781,6 +1784,16 @@ private:
     };
     int schemeIndex()const{
         return int(std::find(schemes.begin(),schemes.end(),o.scheme)-schemes.begin());
+    }
+    void openSchemes(){
+        schemeBack=inputField()?view:View::Editor;
+        schemeBackSelection=selected;
+        selected=directInput()?int(schemes.size()):schemeIndex();
+        view=View::Schemes;
+    }
+    void closeSchemes(){
+        view=schemeBack;
+        selected=schemeBackSelection;
     }
     InputScheme nextInputScheme()const{
         return schemes[(schemeIndex()+1)%schemes.size()];
@@ -3197,6 +3210,7 @@ private:
             }
             paint();return;
         }
+        if(view==View::Schemes&&key.key=="Escape"){closeSchemes();paint();return;}
         if(view==View::Commands&&key.key=="Escape"&&menuGroup){menuGroup=0;selected=0;paint();return;}
         if(key.key=="Escape"){helpOpen=false;view=view==View::Stats?statsBack:view==View::Recover?View::Library:(view==View::NewFile||view==View::CopyFile||view==View::NewFolder)?newFileBack:View::Editor;notice.clear();paint();return;}
         if(view==View::Position){
@@ -3300,9 +3314,12 @@ private:
         else if(view==View::Cards)insertCard(files[size_t(selected)]);
         else if(view==View::Outline){doc.setCaret(headings[size_t(selected)].offset);selection.reset();view=View::Editor;}
         else if(view==View::Schemes){
-            if(selected==int(schemes.size()))english=true;
-            else if(selectInputScheme(schemes[size_t(selected)]))english=false;
-            preferences();view=View::Editor;
+            const bool direct=selected==int(schemes.size());
+            if(!direct&&!selectInputScheme(schemes[size_t(selected)])){paint();return;}
+            closeSchemes();
+            (inputField()?fieldEnglish:english)=direct;
+            shiftOnce=symbols=latinWord=false;
+            preferences();
         }
         else if(view==View::Fonts){
             const auto& path=fontChoices[size_t(selected)];
@@ -3332,8 +3349,7 @@ private:
                 case 5:o.focus=!o.focus;preferences();break;
                 case 6:
                     finishLiteral();
-                    view=View::Schemes;
-                    selected=english?int(schemes.size()):schemeIndex();
+                    openSchemes();
                     break;
                 case 7:save();break;
                 case 8:paint(true);return;
