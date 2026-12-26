@@ -53,7 +53,7 @@ esac
     probe = launch("--probe")
     assert probe.returncode == 0 and probe.stdout == listing.read_text()
     assert (base / "keyboards.txt").read_text() == probe.stdout
-    for model in ("Basic-2014","Voyage","KPW3","Colorsoft","Colorsoft-2","Basic-2016","Basic-2019","KO1","KO2","KO3","KPW4","Scribe-2022","Scribe-2024","Scribe-2025","Scribe-Colorsoft","KPW5", "Basic-2022", "Basic-2024", "KPW6", "outside the test batch"):
+    for model in ("Kindle-Touch","KPW1","Basic-2014","Voyage","KPW2","KPW3","Colorsoft","Colorsoft-2","Basic-2016","Basic-2019","KO1","KO2","KO3","KPW4","Scribe-2022","Scribe-2024","Scribe-2025","Scribe-Colorsoft","KPW5", "Basic-2022", "Basic-2024", "KPW6", "outside the test batch"):
         env["MOCK_DISPLAY"] = model
         display = launch("--check-device")
         assert (display.returncode == 0) == (model != "outside the test batch")
@@ -63,9 +63,20 @@ esac
     legacy.mkdir()
     shutil.copy(app,legacy/app.name)
     mock=source.replace('/lib/ld-linux-armhf.so.3',str(base/'hard')).replace('/lib/ld-linux.so.3',str(base/'soft'))
+    older=base/'kindle5'
+    older.mkdir()
+    shutil.copy(app,older/app.name)
+    mock=mock.replace('/proc/usid',str(base/'usid'))
     (base/'launch.sh').write_text(mock)
     (base/'soft').touch()
-    for model in ('Basic-2014','Voyage','KPW3','KO2'):
+    for code in ('0F','10','11','12','24','1B','1C','1D','1F','20','D4','17','13','C6'):
+        for start in ('B0','90'):
+            (base/'usid').write_text(start+code+'PRIVATE')
+            display=launch('--check-device')
+            folder=legacy if code in ('D4','17','13','C6') else older
+            assert f'Runtime: {folder/app.name}' in display.stdout and 'PRIVATE' not in display.stdout
+    (base/'usid').unlink()
+    for model in ('Basic-2014','Voyage','KPW2','KPW3','KO2'):
         env['MOCK_DISPLAY']=model
         assert f'Runtime: {legacy/app.name}' in launch('--check-device').stdout
     (base/'hard').touch()
@@ -125,7 +136,7 @@ echo "$1" >> actions
 case "$1" in
   --list-keyboards) cat mock-keyboards; exit "$LIST_STATUS" ;;
   --check-display) echo "$MOCK_DISPLAY" ;;
-  --check-touch) echo "${KWRITER_WARIO_TOUCH:-0}" > legacy-touch; exit "$TOUCH_STATUS" ;;
+  --check-touch) echo "${KWRITER_LEGACY_TOUCH:-0}" > legacy-touch; exit "$TOUCH_STATUS" ;;
   --root)
     printf '%s\\n' "$@" > args
     sed 's/100$/101/' proc/42/stat > changed && mv changed proc/42/stat
@@ -167,12 +178,15 @@ esac
         assert not (base / "kwriter-native-session").exists()
         return actions
 
-    for model in ("Basic-2014","Voyage","KPW3","Colorsoft","Colorsoft-2","KPW6"):
+    for model in ("Kindle-Touch","KPW1","Basic-2014","Voyage","KPW2","KPW3","Colorsoft","Colorsoft-2","KPW6"):
         env["MOCK_DISPLAY"]=f"Display: {model} (test), 8 bpp"
         session()
-        assert (base/"legacy-touch").read_text().strip()==("1" if model in ("Basic-2014","Voyage","KPW3") else "0")
+        assert (base/"legacy-touch").read_text().strip()==("1" if model in ("Kindle-Touch","KPW1","Basic-2014","Voyage","KPW2","KPW3") else "0")
     env["MOCK_DISPLAY"]="KO2"
     session("/dev/input/event5\t001\n", "1", touch=2, refused=True)
+    (base/'proc/41/comm').unlink()
+    session()
+    (base/'proc/41/comm').write_text('awesome\n')
     session(many.replace("Other keyboard", "Test keyboard"), "Test keyboard", touch=2, refused=True)
     for mode in ("--scriptlet", "--experimental-pause-ui", "--experimental-recover"):
         session(mode=mode)

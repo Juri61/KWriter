@@ -63,5 +63,13 @@ int main(){
     event(1,330,1);event(3,0,100);event(3,1,800);sync();
     event(1,330,0);sync();
     assert(batch.gestures.size()==1&&batch.gestures.front().start.y==.8);
+    // Kindle Touch uses a 12-bit coordinate range on its 600 x 800 panel.
+    batch={};
+    decoder=TouchDecoder(false,0,4095,0,4095);
+    event(1,330,1);event(3,0,4095);event(3,1,2048);sync();
+    event(1,330,0);sync();
+    assert(batch.gestures.size()==1);
+    const auto point=batch.gestures.front().start;
+    assert(point.x==1.0&&point.y>.499&&point.y<.501);
     std::cout<<"touch decoder: 1000 taps and cancellation tests passed\n";
 }

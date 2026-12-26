@@ -6,9 +6,9 @@
 
 用手指或实体键盘在 Kindle 上，离线写日记、整理读书笔记或起草小说。KWriter 是独立运行的开源编辑器，能编辑 Markdown 和纯文本，支持中文输入、只读预览、文稿管理和写作统计。想在电脑上继续写，可以用配套的 KWriter Keep 与 Obsidian 手动互传。
 
-第八轮测试请整套覆盖 extensions/kwriter-native，包括根目录下的主程序和两个 .so 文件。第三排右侧带叉号的左尖键用于退格，第四排右侧的回折箭头用于换行。标题等单行输入框保留「确认」。点键盘底栏的「输入法」（英文界面为 IME）直接选择全拼、双拼、五笔、日语罗马音或英文。组词时请先选词或取消。空格键右下角以浅色小字显示当前输入方案，点按仍可输入空格或选词。五笔模式下用 z 加全拼查看单字编码，选字只写入汉字。候选区右侧点页码两边的 < 和 > 翻页。
+第九轮测试请整套覆盖 extensions/kwriter-native，包括根目录下的主程序和两个 .so 文件。第三排右侧带叉号的左尖键用于退格，第四排右侧的回折箭头用于换行。标题等单行输入框保留「确认」。点键盘底栏的「输入法」（英文界面为 IME）直接选择全拼、双拼、五笔、日语罗马音或英文。组词时请先选词或取消。空格键右下角以浅色小字显示当前输入方案，点按仍可输入空格或选词。五笔模式下用 z 加全拼查看单字编码，选字只写入汉字。候选区右侧点页码两边的 < 和 > 翻页。
 
-这是 0.4.0 internal8 内部测试版，新增机型尚待真机确认。升级前请备份 KWriterNative，保留原安装包。请整套更新，尤其要同时替换 kindlepw2 下的主程序和两个库。桌面工具沿用 0.3.35。
+这是 0.4.0 internal9 内部测试版，新增机型尚待真机确认。升级前请备份 KWriterNative，保留原安装包。请整套更新，尤其要同时替换 kindle5、kindlepw2 下的主程序和两个库。桌面工具沿用 0.3.35。
 
 ## 界面、输入和字体
 
@@ -19,7 +19,9 @@
 ## 先确认设备和键盘
 
 1. 在「设置 → 设备选项 → 设备信息」查看型号和固件。需要已有越狱环境，可运行书库 Scriptlet 或 KUAL。原厂系统直接复制文件无法启动。本包不含越狱工具，也无需通过 KOReader 启动。
-2. 本轮新增 Kindle 7（2014 基础款）、Voyage、Paperwhite 3 和普通 Colorsoft 的触屏测试支持。无需连接蓝牙键盘。Colorsoft 沿用黑白界面，Voyage 请用屏幕翻页。请先检查设备，再用副本文稿测试点按、选字、收起和展开键盘、保存退出。
+2. 本轮加入 Paperwhite 2（第六代）、Paperwhite 1 和 Kindle Touch 的实验适配。请先在 KUAL 运行 Check device and display，查看扩展目录的 device-check.txt。旧固件下，Paperwhite 2 应使用 kindlepw2，Paperwhite 1 和 Touch 应使用 kindle5。老机型请用副本试写，检查触屏四角、选字、保存、退出和唤醒。
+
+   已加入 Kindle 7（2014 基础款）、Voyage、Paperwhite 3 和普通 Colorsoft 的触屏测试支持。无需连接蓝牙键盘。Colorsoft 沿用黑白界面，Voyage 请用屏幕翻页。请先检查设备，再用副本文稿测试点按、选字、收起和展开键盘、保存退出。
 
    其他适配机型包括基础款 558（2016）、青春版（2019）、2022 和 2024，Paperwhite 4、5、5 SE、6，Oasis 一至三代和 Scribe 2022、2024、2025、Colorsoft。部分机型尚待实测，Scribe 不支持手写。显示适配和键盘兼容需分别核对。
 3. 使用蓝牙键盘需另装 Kindle HID Passthrough（KHP）。先查看 [KHP 兼容表](https://github.com/zampierilucas/kindle-hid-passthrough/blob/main/docs/compatibility.md)，按安装包的 KHP.zh-CN.md 配置，在 BTManager 确认能连接。KHP 可能影响蓝牙音频，请先了解恢复步骤。已有可用键盘连接可跳过安装。
@@ -27,12 +29,12 @@
 ## 用 USB 安装或升级
 
 1. 退出 KWriter 和 KOReader。升级前，把 Kindle 根目录下的 `KWriterNative/` 连同隐藏文件备份到电脑。自定义字体和设置如放在扩展目录，也请备份。
-2. 在电脑解压 `KWriter-0.4.0-internal8-Kindle.zip`。如果已看到 extensions 和 documents，直接进行下一步。
+2. 在电脑解压 `KWriter-0.4.0-internal9-Kindle.zip`。如果已看到 extensions 和 documents，直接进行下一步。
 3. 通过 USB 连接 Kindle。将以下两项复制到 Kindle 根目录下的对应位置，合并同名目录，保留其他插件、书籍和设置。请勿整目录替换或多套一层文件夹。
 
 | 安装包中的项目 | Kindle 存储中的最终位置 |
 | --- | --- |
-| 程序目录，含 kindlepw2 和 rime | `extensions/kwriter-native/` |
+| 程序目录，含 kindle5、kindlepw2 和 rime | `extensions/kwriter-native/` |
 | 书库启动脚本 | `documents/KWriter Native.sh` |
 
 4. 如需互传或分析耗电，另取 KWriter-0.3.35-Desktop.zip，解压后留在电脑。安全弹出 Kindle 并拔线，可先关闭蓝牙。在书库点 **KWriter Native**，或选 **KUAL → KWriter Native → Open experimental editor**。

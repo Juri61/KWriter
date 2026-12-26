@@ -6,7 +6,14 @@ HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
 APP="$HERE/kwriter-native"
 # The kernel loader determines the ABI even on devices with upgraded firmware.
 if [ ! -e /lib/ld-linux-armhf.so.3 ] && [ -e /lib/ld-linux.so.3 ]; then
-  APP="$HERE/kindlepw2/kwriter-native"
+  # Soft-float covers two CPU generations. Read only the four-character
+  # prefix used by FBInk, never log or save the serial number.
+  prefix=$(head -c 4 /proc/usid 2>/dev/null || :)
+  case "$prefix" in
+    [B9]?0[Ff]|[B9]?1[012]|[B9]?24|[B9]?1[BbCcDdFf]|[B9]?20)
+      APP="$HERE/kindle5/kwriter-native" ;;
+    *) APP="$HERE/kindlepw2/kwriter-native" ;;
+  esac
 fi
 DOCS=/mnt/us/KWriterNative/documents
 MODE=${1:-}
@@ -37,7 +44,8 @@ check_display() {
     printf 'Firmware: '
     sed -n '1p' /etc/prettyversion.txt
   fi
-  report=$("$APP" --check-display)
+  # Resolve even rarely used symbols before any GUI process is paused.
+  report=$(LD_BIND_NOW=1 "$APP" --check-display)
   result=$?
   printf '%s\n' "$report"
   case "$report" in
@@ -45,8 +53,8 @@ check_display() {
     *) unset KWRITER_OASIS ;;
   esac
   case "$report" in
-    *"Display: Basic-2014 ("*|*"Display: Voyage ("*|*"Display: KPW3 ("*) export KWRITER_WARIO_TOUCH=1 ;;
-    *) unset KWRITER_WARIO_TOUCH ;;
+    *"Display: Kindle-Touch ("*|*"Display: KPW1 ("*|*"Display: Basic-2014 ("*|*"Display: Voyage ("*|*"Display: KPW2 ("*|*"Display: KPW3 ("*) export KWRITER_LEGACY_TOUCH=1 ;;
+    *) unset KWRITER_LEGACY_TOUCH ;;
   esac
   return "$result"
 }
@@ -110,8 +118,12 @@ if [ "$MODE" = --scriptlet ] && [ -f "$HERE/recover-next.txt" ] &&
   MODE=--experimental-recover
 fi
 for proc in /proc/[0-9]*; do
-  [ -r "$proc/comm" ] || continue
-  IFS= read -r comm < "$proc/comm" || continue
+  if [ -r "$proc/comm" ]; then
+    IFS= read -r comm < "$proc/comm" || continue
+  else
+    # Linux 2.6.31 exposes the process name in stat.
+    comm=$(sed -n 's/^[0-9]* (\([^)]*\)) .*/\1/p' "$proc/stat" 2>/dev/null) || continue
+  fi
   case "$comm" in reader.lua|koreader|kwriter-native) fail "another reader is running; exit it first" ;; esac
 done
 mkdir -p "$DOCS" || fail "cannot create dedicated documents folder"
@@ -173,8 +185,12 @@ fi
 # Only suspend these exact GUI processes. Already stopped processes stay stopped.
 # This is intentionally narrower than KOReader's service-management launcher.
 for proc in /proc/[0-9]*; do
-  [ -r "$proc/comm" ] || continue
-  IFS= read -r comm < "$proc/comm" || continue
+  if [ -r "$proc/comm" ]; then
+    IFS= read -r comm < "$proc/comm" || continue
+  else
+    # Linux 2.6.31 exposes the process name in stat.
+    comm=$(sed -n 's/^[0-9]* (\([^)]*\)) .*/\1/p' "$proc/stat" 2>/dev/null) || continue
+  fi
   case "$comm" in awesome|pillow|statusbar)
     pid=${proc##*/}
     current=$(identity "$proc"); set -- $current

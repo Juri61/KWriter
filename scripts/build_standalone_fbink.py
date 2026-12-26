@@ -14,6 +14,7 @@ def main():
     ap.add_argument('--sysroot',default=os.environ.get('KWRITER_SYSROOT'))
     ap.add_argument('--output',type=Path,default=ROOT/'.build/fbink-arm')
     ap.add_argument('--legacy',action='store_true')
+    ap.add_argument('--cpu',choices=['cortex_a9','cortex_a8'],default='cortex_a9')
     args=ap.parse_args();
     if not args.sysroot: ap.error("set KWRITER_SYSROOT or pass --sysroot")
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -48,7 +49,7 @@ def main():
     elif not zig.is_file() or not (sysroot/'usr/include').is_dir():raise RuntimeError('Zig 0.15.2 and official kindlehf sysroot are required')
     if subprocess.check_output([str(zig),'version'],text=True).strip()!='0.15.2':raise RuntimeError('expected Zig 0.15.2')
     env=os.environ.copy(); env['ZIG_LOCAL_CACHE_DIR']=str(out/'zig-cache');env['ZIG_GLOBAL_CACHE_DIR']=str(out/'zig-global-cache')
-    flags=['-target','arm-linux-gnueabi.2.12' if args.legacy else 'arm-linux-gnueabihf.2.20','-mcpu=cortex_a9','--sysroot='+str(sysroot),'-std=gnu11','-Wno-unknown-warning-option','-O2','-fPIC','-fvisibility=hidden','-ffunction-sections','-fdata-sections','-ffile-prefix-map='+str(ROOT)+'=/kwriter','-ffile-prefix-map='+str(sysroot)+'=/sysroot','-DFBINK_FOR_KINDLE','-DFBINK_MINIMAL','-DFBINK_WITH_DRAW','-DFBINK_WITH_OPENTYPE','-I'+str(fb),'-I'+str(fb/'libunibreak/src')]
+    flags=['-target','arm-linux-gnueabi.2.12' if args.legacy else 'arm-linux-gnueabihf.2.20','-mcpu='+args.cpu,'--sysroot='+str(sysroot),'-std=gnu11','-Wno-unknown-warning-option','-O2','-fPIC','-fvisibility=hidden','-ffunction-sections','-fdata-sections','-ffile-prefix-map='+str(ROOT)+'=/kwriter','-ffile-prefix-map='+str(sysroot)+'=/sysroot','-DFBINK_FOR_KINDLE','-DFBINK_MINIMAL','-DFBINK_WITH_DRAW','-DFBINK_WITH_OPENTYPE','-I'+str(fb),'-I'+str(fb/'libunibreak/src')]
     metrics=ROOT/'native/standalone/fbink_metrics.inc'
     translation_unit=out/'fbink-with-metrics.c'
     translation_unit.write_text('#include "fbink.c"\n#include "'+str(metrics)+'"\n')

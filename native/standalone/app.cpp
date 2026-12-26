@@ -75,7 +75,8 @@ public:
         nextSample_=now+std::chrono::seconds(30);
         if(!capacity_.empty()&&read())return;
         for(const char* path:{"/sys/class/power_supply/bd71827_bat/capacity","/sys/class/power_supply/battery/capacity",
-                             "/sys/devices/system/wario_battery/wario_battery0/battery_capacity"}){
+                             "/sys/devices/system/wario_battery/wario_battery0/battery_capacity",
+                             "/sys/devices/system/yoshi_battery/yoshi_battery0/battery_capacity"}){
             capacity_=path;
             if(read())return;
         }

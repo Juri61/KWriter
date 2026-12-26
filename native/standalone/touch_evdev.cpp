@@ -40,7 +40,7 @@ bool fingerOnly(int fd){
 // Read current slot data instead of assuming the first events include all axes.
 bool unsupportedQuery(){return errno==EINVAL||errno==ENOTTY;}
 int snapshot(int fd,TouchDecoder& decoder,bool single=false){
-    const char* mode=std::getenv("KWRITER_WARIO_TOUCH");
+    const char* mode=std::getenv("KWRITER_LEGACY_TOUCH");
     const bool legacy=mode&&std::strcmp(mode,"1")==0;
     unsigned long props=0,axes[(ABS_MAX+word)/word]={};
     if(ioctl(fd,EVIOCGPROP(sizeof(props)),&props)<0&&!(legacy&&unsupportedQuery()))return 0;

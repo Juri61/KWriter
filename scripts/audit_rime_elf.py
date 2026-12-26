@@ -116,7 +116,7 @@ def audit_bundle(archive):
     """Check each firmware ABI in isolation, using only bytes in the ZIP."""
     result = {}
     with zipfile.ZipFile(archive) as bundle, tempfile.TemporaryDirectory() as tmp:
-        for folder in ('', 'kindlepw2/'):
+        for folder in ('', 'kindlepw2/', 'kindle5/'):
             reports = []
             for name in ('kwriter-native', 'libkwriter_fbink.so', 'libkwriter_rime.so'):
                 member = 'extensions/kwriter-native/' + folder + name

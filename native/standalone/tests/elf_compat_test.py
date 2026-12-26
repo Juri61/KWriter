@@ -47,11 +47,11 @@ with zipfile.ZipFile(archive) as bundle:
 for name, content in files.items():
     rejected(name, damage(content, 'gap'), 'incompatible ARM REL end')
     rejected(name, damage(content, 'type'), 'unexpected reloc type 0x54')
-    other = name.replace('/kindlepw2/', '/') if '/kindlepw2/' in name else name.replace(
-        'extensions/kwriter-native/', 'extensions/kwriter-native/kindlepw2/')
+    root = 'extensions/kwriter-native/'
+    other = root + ('' if '/' in name[len(root):] else 'kindlepw2/') + Path(name).name
     rejected(name, files[other], 'wrong ARM EABI')
     if name.endswith('libkwriter_fbink.so'):
         rejected(name, content.replace(b'kw_fbink_set_alternate', b'kw_fbink_set_alternatX'),
                  'unresolved bundled symbols')
 print(sum(sum(r['relocations'].values()) for r in reports.values()),
-      'relocations verified and 20 incompatible bundles rejected')
+      'relocations verified and 30 incompatible bundles rejected')

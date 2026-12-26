@@ -16,7 +16,7 @@ DEPS = [('yaml-cpp-0.8.0', ['-DYAML_CPP_BUILD_TESTS=OFF', '-DYAML_CPP_BUILD_TOOL
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--target', choices=['host', 'kindlehf', 'kindlepw2'], default='host')
+    parser.add_argument('--target', choices=['host', 'kindlehf', 'kindlepw2', 'kindle5'], default='host')
     parser.add_argument('--toolchain')
     args = parser.parse_args()
     manifest=json.loads((ROOT/'native/rime_bridge/dependencies.json').read_text())
@@ -28,7 +28,9 @@ def main():
     prefix.mkdir(parents=True, exist_ok=True)
     if args.target!='host':
         assert args.toolchain,'Kindle requires an explicit verified toolchain'
-        triple='arm-linux-gnueabi.2.12' if args.target=='kindlepw2' else 'arm-linux-gnueabihf.2.20'
+        triple='arm-linux-gnueabi.2.12' if args.target in ('kindlepw2','kindle5') else 'arm-linux-gnueabihf.2.20'
+        cpu='cortex_a8' if args.target=='kindle5' else 'cortex_a9'
+        os.environ['KWRITER_ARM_CPU']=cpu
         os.environ['KWRITER_ARM_TARGET']=triple
         os.environ['KWRITER_NATIVE_PREFIX']=str(prefix)
     # Regex is header-only in pinned Boost 1.87; never link a host Boost archive.
@@ -44,9 +46,9 @@ def main():
         print(' '.join(map(str,cmd)), flush=True)
         subprocess.run(list(map(str,cmd)), check=True)
     link_flags=[]
-    if args.target=='kindlepw2':
+    if args.target in ('kindlepw2','kindle5'):
         compat=base/'legacy_alloc.o'
-        run([Path(os.environ['KWRITER_ZIG_ROOT'])/'zig','cc','-target',triple,'-mcpu=cortex_a9',
+        run([Path(os.environ['KWRITER_ZIG_ROOT'])/'zig','cc','-target',triple,'-mcpu='+cpu,
              '-O2','-fPIC','-c',ROOT/'native/rime_bridge/legacy_alloc.c','-o',compat])
         link_flags=['-DCMAKE_EXE_LINKER_FLAGS='+str(compat),'-DCMAKE_SHARED_LINKER_FLAGS='+str(compat)]
     common = link_flags + ['-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_POSITION_INDEPENDENT_CODE=ON',
@@ -56,7 +58,7 @@ def main():
     if args.toolchain:
         common += ['-DCMAKE_TOOLCHAIN_FILE='+str(Path(args.toolchain).resolve()),
                    '-DCMAKE_FIND_ROOT_PATH='+str(prefix),
-                   f'-DCMAKE_CXX_FLAGS=-target {triple} -mcpu=cortex_a9 -DBOOST_ALL_NO_EMBEDDED_GDB_SCRIPTS -ffile-prefix-map='+str(ROOT)+'=. -ffile-prefix-map=/private/tmp=/tmp -I'+str(prefix/'include')]
+                   f'-DCMAKE_CXX_FLAGS=-target {triple} -mcpu={cpu} -DBOOST_ALL_NO_EMBEDDED_GDB_SCRIPTS -ffile-prefix-map='+str(ROOT)+'=. -ffile-prefix-map=/private/tmp=/tmp -I'+str(prefix/'include')]
     def configure(name, extra):
         build = base / ('build-'+name)
         run(['cmake','-S', SOURCES/name,'-B',build,*common,*extra])
@@ -87,13 +89,13 @@ def main():
     run(['cmake','--build',build,'-j','4'])
     run(['cmake','--install',build])
     bridge=base/'build-bridge'
-    if args.target=='kindlepw2':
+    if args.target in ('kindlepw2','kindle5'):
         link_flags=[flag+' -Wl,-T,'+str(ROOT/'native/standalone/legacy.ld') for flag in link_flags]
     elif args.target=='kindlehf':
         link_flags=['-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-T,'+str(ROOT/'native/standalone/legacy.ld')]
     extra=[]
     if args.toolchain: extra+=['-DCMAKE_TOOLCHAIN_FILE='+str(Path(args.toolchain).resolve()),'-DCMAKE_FIND_ROOT_PATH='+str(prefix),
-        f'-DCMAKE_CXX_FLAGS=-target {triple} -mcpu=cortex_a9 -ffile-prefix-map='+str(ROOT)+'=. -ffile-prefix-map=/private/tmp=/tmp']
+        f'-DCMAKE_CXX_FLAGS=-target {triple} -mcpu={cpu} -ffile-prefix-map='+str(ROOT)+'=. -ffile-prefix-map=/private/tmp=/tmp']
     run(['cmake','-S',ROOT/'native/rime_bridge','-B',bridge,'-DCMAKE_BUILD_TYPE=Release',
          '-DCMAKE_PREFIX_PATH='+str(prefix),*link_flags,*extra])
     run(['cmake','--build',bridge,'-j','4'])

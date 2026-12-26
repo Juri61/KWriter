@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'native/standalone'
 BUILD = ROOT / '.build'
 DIST = ROOT / 'dist'
-VERSION = 'KWriter-Native-0.4.0-internal8'
+VERSION = 'KWriter-Native-0.4.0-internal9'
 APP_FILES = ['screen_keyboard.cpp', 'app.cpp', 'core.cpp', 'scene.cpp', 'document_store.cpp', 'input_evdev.cpp', 'touch_evdev.cpp', 'rime_client.cpp', 'lan_export.cpp', 'writing_history.cpp', 'third_party/qrcodegen/qrcodegen.cpp']
 COMPILED = ('default.yaml', 'kwriter.table.bin', 'kwriter.reverse.bin',
             'kwriter_full.prism.bin', 'kwriter_sogou.prism.bin', 'kwriter_flypy.prism.bin', 'kwriter_natural.prism.bin',
@@ -144,21 +144,23 @@ def main():
     docs = ROOT / 'docs/kwriter-native-pw6.md'
     install_root = 'extensions/kwriter-native/'
     install = {install_root + p.name: p for p in (BASE / 'config.xml', BASE / 'menu.json', BASE / 'launch.sh')}
-    for legacy in (False, True):
+    for runtime in ('kindlehf','kindlepw2','kindle5'):
+        legacy = runtime != 'kindlehf'
+        cpu = 'cortex_a8' if runtime=='kindle5' else 'cortex_a9'
         dest = out
         prefix = install_root
         extra = ['-Wl,-T,' + str(BASE / 'legacy.ld')]
         if legacy:
-            dest = out / 'kindlepw2'
+            dest = out / runtime
             dest.mkdir(exist_ok=True)
-            prefix += 'kindlepw2/'
-            rime_arm = BUILD / 'rime-kindlepw2/build-bridge'
+            prefix += runtime+'/'
+            rime_arm = BUILD / ('rime-'+runtime) / 'build-bridge'
             extra.append(rime_arm.parent / 'legacy_alloc.o')
-            fbink = BUILD / 'fbink-kindlepw2'
+            fbink = BUILD / ('fbink-'+runtime)
             run([sys.executable, ROOT / 'scripts/build_standalone_fbink.py',
-                 '--zig', options.zig, '--sysroot', options.sysroot, '--legacy', '--output', fbink])
+                 '--zig', options.zig, '--sysroot', options.sysroot, '--legacy', '--cpu',cpu,'--output', fbink])
         app = dest / 'kwriter-native'
-        run([options.zig, 'c++', '-target', 'arm-linux-gnueabi.2.12' if legacy else 'arm-linux-gnueabihf.2.20', '-mcpu=cortex_a9',
+        run([options.zig, 'c++', '-target', 'arm-linux-gnueabi.2.12' if legacy else 'arm-linux-gnueabihf.2.20', '-mcpu='+cpu,
              '--sysroot=' + str(options.sysroot), *flags, '-ffile-prefix-map=' + str(ROOT) + '=/kwriter',
              '-Wl,-rpath,$ORIGIN', '-Wl,-s', *sources, *extra, '-L' + str(rime_arm.relative_to(ROOT)), '-lkwriter_rime',
              '-L' + str(fbink.relative_to(ROOT)), '-lkwriter_fbink', '-o', app], env=env)
@@ -215,9 +217,9 @@ def main():
         source[path] = ROOT / path
     install['START-HERE.zh-CN.md'] = ROOT / 'docs/START-HERE.zh-CN.md'
     install = {key:p for key,p in install.items() if not (p.parent == shared and (p.suffix == '.yaml' or p.name == 'source-manifest.json'))}
-    files = [archive('KWriter-0.4.0-internal8-Kindle.zip', install)]
+    files = [archive('KWriter-0.4.0-internal9-Kindle.zip', install)]
     if not options.install_only:
-        files.append(archive('KWriter-0.4.0-internal8-Desktop.zip',desktop))
+        files.append(archive('KWriter-0.4.0-internal9-Desktop.zip',desktop))
         files.append(archive(VERSION + '-source.zip', source))
     (DIST / (VERSION + '-SHA256SUMS.txt')).write_text(''.join(
         hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.name + '\n' for path in files))

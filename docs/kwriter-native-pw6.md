@@ -32,7 +32,7 @@ KWriter（Keep、Kindle、Kirin）独立版现在可从 Kindle 书库的 Scriptl
 
 新增机型仍待真机验证。Scribe 使用实体键盘和手指触控，暂不支持手写。Oasis 可用机身按键翻页，正向竖屏时上键下一页、下键上一页，倒置后交换。
 
-完整复制两个安装目录，保留 kindlepw2 子目录。程序根据系统加载器自动选择旧版（kindlepw2）或新版（kindlehf），两者共用词库和文稿。触屏检测通过即可使用虚拟键盘。Kindle 7、Voyage 和 Paperwhite 3 在旧内核缺少多点状态查询时，会尝试使用单点坐标和 BTN_TOUCH。Voyage 请用屏幕翻页，Colorsoft 使用黑白界面。可从 KUAL → KWriter Native → Open experimental editor 进入。键盘支持范围见[键盘配置](KHP.md)。
+完整复制两个安装目录，保留 kindlepw2 和 kindle5 子目录。程序根据系统加载器和机型前缀选择 kindlehf、kindlepw2 或 kindle5，三者共用词库和文稿。KPW1 和 Kindle Touch 采用 kindle5，旧固件的 KPW2 采用 kindlepw2，均待真机确认。触屏检测通过即可使用虚拟键盘。Kindle 7、Voyage 和 Paperwhite 3 在旧内核缺少多点状态查询时，会尝试使用单点坐标和 BTN_TOUCH。Voyage 请用屏幕翻页，Colorsoft 使用黑白界面。可从 KUAL → KWriter Native → Open experimental editor 进入。键盘支持范围见[键盘配置](KHP.md)。
 
 KUAL 的 **Check device and display** 会检查机型、帧缓冲区尺寸、像素格式和启动方向，并将结果写入 `extensions/kwriter-native/device-check.txt`。检查过程不绘制、不启动编辑器。正常启动也会在界面交接前执行同样的检查。配对和冷启动重连的验证见[设备清单](pw6-checklist.md)。 [Kindle 工具链说明](https://kindlemodding.org/kindle-dev/kindle-sdk.html) · [KHP 机型兼容表](https://github.com/zampierilucas/kindle-hid-passthrough/blob/main/docs/compatibility.md)
 

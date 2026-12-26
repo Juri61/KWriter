@@ -9,6 +9,8 @@ static inline const char *kw_model(const char *code,bool mtk) {
     static const struct { const char *code,*name; bool mtk; } models[]={
         {"Bourbon","Basic-2014",false},
         {"Icewine","Voyage",false},
+        {"Celeste","KPW1",false}, {"Whitney","Kindle-Touch",false},
+        {"Pinot","KPW2",false},
         {"Muscat","KPW3",false},
         {"SeaBreeze","Colorsoft",true},
         {"Julep","Colorsoft-2",true},

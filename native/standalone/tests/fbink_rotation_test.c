@@ -47,6 +47,10 @@ int main(void)
     assert(!strcmp(kw_model("Muscat",false),"KPW3")&&!kw_model("Muscat",!false));
     assert(!strcmp(kw_model("SeaBreeze",true),"Colorsoft")&&!kw_model("SeaBreeze",!true));
     assert(!strcmp(kw_model("Julep",true),"Colorsoft-2")&&!kw_model("Julep",!true));
+    assert(!strcmp(kw_model("Pinot",false),"KPW2")&&!kw_model("Pinot",true));
+    assert(!strcmp(kw_model("Celeste",false),"KPW1")&&!kw_model("Celeste",true));
+    assert(!strcmp(kw_model("Whitney",false),"Kindle-Touch")&&!kw_model("Whitney",true));
+    check_screen(758,1024);
     check_screen(600,800);
     check_screen(1264,1680);
     check_screen(1860,2480);
