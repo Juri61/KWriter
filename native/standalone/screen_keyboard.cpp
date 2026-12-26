@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "screen_keyboard.hpp"
 #include <algorithm>
+#include "locale_ui.hpp"
 
 namespace kwriter {
 std::string KeyboardLayout::hit(int x,int y) const {
@@ -19,7 +20,7 @@ KeyboardLayout keyboardLayout(int w,int h,int ui,int body,bool symbols,bool shif
     const auto scaled=[side](int px){return (px*side+300)/600;};
     layout.top=focus?0:std::max(ui,scaled(portrait?44:36));
     const int tools=std::max(ui,scaled(portrait?44:40));
-    const int dock=std::max(2*ui+4,scaled(portrait?84:64));
+    const int dock=std::max(2*ui+4,std::min(scaled(portrait?84:64),std::max(84,scaled(64))));
     const int available=h-layout.top-dock-tools-2*body;
     const int row=std::max(ui,std::min(scaled(portrait?60:48),available/4));
     layout.bottom=h-tools-4*row-dock;
@@ -43,23 +44,23 @@ KeyboardLayout keyboardLayout(int w,int h,int ui,int body,bool symbols,bool shif
     letters(symbols?"1234567890":"qwertyuiop");
     letters(symbols?(shift?"{}<>\\|~^=&":";?/'\"()[]-"):"asdfghjkl;");
     add("Shift",symbols?(shift?"123":"#+="):(shift?"ABC":"↑"),0,3,20,row);
-    add("Backspace","退格",17,20,20,row);
+    add("Backspace",tr("退格","Del"),17,20,20,row);
     letters(symbols?(shift?"@$%*#_+":"*#_`!:+"):"zxcvbnm");
-    add("Symbols",symbols?"ABC":"123",0,3,20,row);
-    add("Language",english?"英":"中",3,6,20,row);
-    add(",",english?",":"，",6,8,20,row);
-    add(" ","空格",8,15,20,row);
-    add(".",english?".":"。",15,17,20,row);
-    add("Enter",field?"确认":"换行",17,20,20,row);
+    add("Symbols",symbols?"ABC":"123",0,2,20,row);
+    add("Language",english?tr("英","EN"):tr("中","ZH"),2,4,20,row);
+    add(",",english?",":"，",4,6,20,row);
+    add(" ",tr("空格","Space"),6,14,20,row);
+    add(".",english?".":"。",14,16,20,row);
+    add("Enter",field?tr("确认","OK"):tr("换行","Enter"),16,20,20,row);
     y+=row;
     const bool cancel=field||composing;
     constexpr int count=6;
-    add("Menu",field?"返回":"菜单",0,1,count,tools);
+    add("Menu",field?tr("返回","Back"):tr("菜单","Menu"),0,1,count,tools);
     add("Left","←",1,2,count,tools);
     add("Right","→",2,3,count,tools);
-    add("Undo","撤销",3,4,count,tools);
-    add(cancel?"Escape":"Library",cancel?"取消":"文稿",4,5,count,tools);
-    add("Hide","收起",count-1,count,count,tools);
+    add("Undo",tr("撤销","Undo"),3,4,count,tools);
+    add(cancel?"Escape":"Library",cancel?tr("取消","Esc"):tr("文稿","Files"),4,5,count,tools);
+    add("Hide",tr("收起","Hide"),count-1,count,count,tools);
     return layout;
 }
 }

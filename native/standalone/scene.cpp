@@ -23,16 +23,22 @@ static bool mergeDamage(std::vector<Rect>& dirty){
     return merged;
 }
 std::vector<Rect> frameDamage(const Scene& before,const Scene& after,Rect screen,const ElementDamage& modified){
-    std::map<std::string,const Element*> old,next;
-    for(const auto& e:before)old[e.id]=&e;
-    for(const auto& e:after)next[e.id]=&e;
+    // Static keyboard rows form a long identical suffix on most keystrokes.
+    size_t a=before.size(),b=after.size();
+    while(a&&b&&before[a-1]==after[b-1]){--a;--b;}
+    std::map<std::string,const Element*> old;
+    for(size_t i=0;i<a;++i)old[before[i].id]=&before[i];
     std::vector<Rect> dirty;
-    for(const auto& e:before)if(!next.count(e.id))dirty.push_back(clamp(e.box,screen));
-    for(const auto& e:after){
+    for(size_t i=0;i<b;++i){
+        const auto& e=after[i];
         auto previous=old.find(e.id);
         if(previous==old.end())dirty.push_back(clamp(e.box,screen));
-        else if(!(e==*previous->second))dirty.push_back(clamp(modified(*previous->second,e),screen));
+        else{
+            if(!(e==*previous->second))dirty.push_back(clamp(modified(*previous->second,e),screen));
+            old.erase(previous);
+        }
     }
+    for(const auto& entry:old)dirty.push_back(clamp(entry.second->box,screen));
     while(mergeDamage(dirty)){}
     return dirty;
 }
@@ -51,7 +57,7 @@ void closeDamage(std::vector<Rect>& dirty,const Scene& scene,Rect screen){
 }
 namespace {std::string xml(std::string s){std::string out;for(char c:s){if(c=='&')out+="&amp;";else if(c=='<')out+="&lt;";else if(c=='>')out+="&gt;";else if(c=='"')out+="&quot;";else out+=c;}return out;}}
 std::string svgPreview(const Scene& s,int w,int h,int interfacePx,int bodyPx){
-    std::ostringstream o;o<<"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""<<w<<"\" height=\""<<h<<"\" viewBox=\"0 0 "<<w<<' '<<h<<"\"><rect width=\"100%\" height=\"100%\" fill=\"white\"/>";
+    std::ostringstream o;o<<"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""<<w<<"\" height=\""<<h<<"\" viewBox=\"0 0 "<<w<<' '<<h<<"\"><rect width=\""<<w<<"\" height=\""<<h<<"\" fill=\"white\"/>";
     for(const auto& e:s){const int px=e.bodyFont?bodyPx:interfacePx;o<<"<rect data-id=\""<<xml(e.id)<<"\" x=\""<<e.box.x<<"\" y=\""<<e.box.y<<"\" width=\""<<e.box.width<<"\" height=\""<<e.box.height<<"\" fill=\"rgb("<<e.bg<<','<<e.bg<<','<<e.bg<<")\""<<(e.border?" stroke=\"black\"":"")<<"/>";
         if(!e.text.empty())o<<"<text x=\""<<e.box.x<<"\" y=\""<<e.box.y+px<<"\" font-family=\"sans-serif\" font-size=\""<<px<<"\""<<(e.bold?" font-weight=\"bold\"":"")<<(e.italic?" font-style=\"italic\"":"")<<(e.strike?" text-decoration=\"line-through\"":"")<<" fill=\"rgb("<<e.fg<<','<<e.fg<<','<<e.fg<<")\">"<<xml(e.text)<<"</text>";
     }o<<"</svg>";return o.str();

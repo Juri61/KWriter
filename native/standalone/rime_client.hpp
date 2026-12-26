@@ -6,7 +6,7 @@
 #include <cstdint>
 namespace kwriter {
 // Settings value 2 is reserved for English mode.
-enum class InputScheme { Full=0, Sogou=1, Flypy=3, Wubi86=4, Natural=5, Wubi98=6 };
+enum class InputScheme { Full=0, Sogou=1, Flypy=3, Wubi86=4, Natural=5, Wubi98=6, Japanese=7 };
 constexpr bool isWubi(InputScheme s){return s==InputScheme::Wubi86||s==InputScheme::Wubi98;}
 struct Composition { std::string raw, preedit; std::vector<std::string> candidates; bool more=false; size_t cursor=0; };
 class RimeClient {

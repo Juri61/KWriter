@@ -1,3 +1,4 @@
+#include "locale_ui.hpp"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "power_probe.hpp"
@@ -128,7 +129,7 @@ public:
     ~PowerLog(){finish();}
     bool active()const{return fd>=0;}
     Time deadline()const{return next;}
-    const char* label()const{return error?"记录失败 D":active()?"停止记录 D":"耗电诊断 D";}
+    const char* label()const{return error?kwriter::tr("记录失败 D","Log failed D"):active()?kwriter::tr("停止记录 D","Stop log D"):kwriter::tr("耗电诊断 D","Power log D");}
     void begin(const std::string& preferences){
         if(active())return;
         error=true;

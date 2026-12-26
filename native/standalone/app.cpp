@@ -1,3 +1,5 @@
+#include "romaji.hpp"
+#include "locale_ui.hpp"
 #include "input_source.hpp"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core.hpp"
@@ -140,12 +142,12 @@ public:
         const auto diff=static_cast<long long>(*charge_)-*startCharge_;
         const auto mah=(std::abs(diff)+500)/1000;
         const std::string sign=diff<0?"−":diff>0?"+":"";
-        std::string label=mah?std::string(diff<0?"净减约 ":"净增约 ")+std::to_string(mah)+" mAh":"净变化不足 1 mAh";
+        std::string label=mah?std::string(diff<0?tr("净减约 ","Net loss ~"):tr("净增约 ","Net gain ~"))+std::to_string(mah)+" mAh":tr("净变化不足 1 mAh","Change under 1 mAh");
         if(fullCharge_&&*fullCharge_>0&&std::max(*charge_,*startCharge_)<=*fullCharge_){
             const auto tenths=(std::abs(diff)*1000+*fullCharge_/2)/ *fullCharge_;
             const auto pct=std::to_string(tenths/10)+"."+std::to_string(tenths%10)+"%";
             if(compact)return (design_?"≈":"")+sign+pct;
-            label+=std::string(design_?" · 设计值约 ":" · ")+pct;
+            label+=std::string(design_?tr(" · 设计值约 "," · Rated ~"):" · ")+pct;
         }
         if(compact)return sign+std::to_string(mah)+"mAh";
         return label;
@@ -158,15 +160,15 @@ public:
     std::string summary(bool compact=false)const{
         if(auto net=chargeSummary(compact);!net.empty()){
             const auto minutes=std::chrono::duration_cast<std::chrono::minutes>(Clock::now()-chargeSince_).count();
-            return "本次 "+std::to_string(minutes)+" 分钟  "+net;
+            return tr("本次 ","Session ")+std::to_string(minutes)+tr(" 分钟  "," min  ")+net;
         }
-        if(!level_)return "本次电量暂无数据";
+        if(!level_)return tr("本次电量暂无数据","Battery unavailable");
         auto minutes=std::chrono::duration_cast<std::chrono::minutes>(Clock::now()-firstSample_).count();
         const auto delta=*level_-initial_;
-        const auto time="本次 "+std::to_string(minutes)+" 分钟  ";
-        const auto change=std::string(delta>0?"升":delta<0?"降":"变化 ")+std::to_string(std::abs(delta))+" 个百分点";
-        if(compact)return time+"电量"+change;
-        return time+"电量 "+std::to_string(initial_)+"% → "+std::to_string(*level_)+"%  "+change;
+        const auto time=tr("本次 ","Session ")+std::to_string(minutes)+tr(" 分钟  "," min  ");
+        const auto change=std::string(delta>0?tr("升","up "):delta<0?tr("降","down "):tr("变化 ","change "))+std::to_string(std::abs(delta))+tr(" 个百分点"," points");
+        if(compact)return time+tr("电量","Battery ")+change;
+        return time+tr("电量 ","Battery ")+std::to_string(initial_)+"% → "+std::to_string(*level_)+"%  "+change;
     }
 #ifdef KWRITER_HEADLESS
     void simulateFull(int value){design_=value<0;fullCharge_=std::abs(value);}
@@ -233,7 +235,7 @@ private:
 constexpr std::array<int,3> interfaceFontSizes{28,34,40};
 
 struct Options {
-    std::string root=".",file="/mnt/us/KWriterNative/documents/native-test.md",keyboard,font,shared,user,preview,replay,settings,library,preferences;
+    std::string root=".",file="/mnt/us/KWriterNative/documents/native-test.md",keyboard,font,alternate,shared,user,preview,replay,settings,library,preferences;
     int fontPx=42,width=1072,height=1448,percent=50,typography=0,interfaceSize=0;
     bool explicitFontSize=false;
     bool compact()const{return std::min(width,height)==600&&std::max(width,height)==800;}
@@ -245,7 +247,7 @@ struct Options {
     InputScheme scheme=InputScheme::Full;
     int refresh=1;
     bool fixed=false;
-    const char* policyName()const{return refresh==0?"清晰优先":refresh==1?"自适应":"极速实验";}
+    const char* policyName()const{return refresh==0?tr("清晰优先","Clear"):refresh==1?tr("自适应","Adaptive"):tr("极速实验","Fast (beta)");}
     bool english=false,headless=false,focus=false,recover=false,typewriter=false,distraction=false;
 };
 constexpr std::array<const char*,3> systemChineseFonts{
@@ -258,7 +260,7 @@ std::vector<std::string> kindleFonts(const Options& o,bool ui=false){
     auto add=[&](const std::string& path){
         if(!access(path.c_str(),R_OK)&&std::find(found.begin(),found.end(),path)==found.end())found.push_back(path);
     };
-    if(!ui)add(o.root+"/font.ttf");
+    if(!ui){add(o.root+"/font.ttf");add(o.root+"/fallback.ttf");}
     for(const auto* path:systemChineseFonts)add(path);
     if(ui)add(o.root+"/font.ttf");
     std::vector<std::string> installed;
@@ -300,6 +302,8 @@ Options options(int argc,char** argv){
             else if(key=="--position")o.percent=std::stoi(v);else throw std::runtime_error("unknown option: "+key);
         }
     }
+    englishUI=deviceEnglish(o.headless);
+    o.english=englishUI;
     if(!o.preferences.empty()){
         int policy,fixed;
         std::ifstream prefs(o.preferences+".display");
@@ -325,7 +329,7 @@ Options options(int argc,char** argv){
             int size;
             if(preferences>>key>>size&&key=="ui"&&size>=0&&size<int(interfaceFontSizes.size()))o.interfaceSize=size;
             if(mergeScheme==int(InputScheme::Sogou)||mergeScheme==int(InputScheme::Flypy)||
-               mergeScheme==int(InputScheme::Natural)||mergeScheme==int(InputScheme::Wubi86)||mergeScheme==int(InputScheme::Wubi98))
+               mergeScheme==int(InputScheme::Natural)||mergeScheme==int(InputScheme::Wubi86)||mergeScheme==int(InputScheme::Wubi98)||mergeScheme==int(InputScheme::Japanese))
                 o.scheme=static_cast<InputScheme>(mergeScheme);
         }
     }
@@ -335,6 +339,7 @@ Options options(int argc,char** argv){
         std::ifstream choice(o.preferences+".font");
         std::string path;
         if(std::getline(choice,path)&&!path.empty()&&!access(path.c_str(),R_OK))o.font=path;
+        if(std::getline(choice,path)&&!path.empty()&&!access(path.c_str(),R_OK))o.alternate=path;
     }
     if(o.fontPx<16||o.fontPx>64||o.percent<0||o.percent>100||o.width<320||o.height<std::max(320,64+4*((o.fontPx*14+9)/10)))throw std::runtime_error("font, position or screen range invalid");
 
@@ -372,6 +377,7 @@ public:
         if(!chosen.empty()&&chosen!=o.font){
             if(!setFont(chosen))std::cerr<<"Body font rejected: "<<chosen<<'\n';
         }else if(chosen.empty()&&!access((o.root+"/font.ttf").c_str(),R_OK))setFont(o.root+"/font.ttf");
+        if(!o.alternate.empty()&&!setAlternate(o.alternate))o.alternate.clear();
         if(o.height<64+4*((o.fontPx*14+9)/10)){
             kw_fbink_close(fb_);fb_=nullptr;
             throw std::runtime_error("screen is too short for the selected font");
@@ -427,6 +433,12 @@ public:
         if(fb_&&kw_fbink_set_font(fb_,path.c_str())<0)return false;
 #endif
         o_.font=path;bodyWidths_.clear();return true;
+    }
+    bool setAlternate(const std::string& path){
+#ifndef KWRITER_HEADLESS
+        if(fb_&&kw_fbink_set_alternate(fb_,path.c_str())<0)return false;
+#endif
+        o_.alternate=path;bodyWidths_.clear();return true;
     }
     bool setFontSize(int px){
         if(o_.height<64+4*((px*14+9)/10))return false;
@@ -788,7 +800,21 @@ private:
                (area(upper)+area(lower))*10<area(both)*7)damage={upper,lower};
             else damage.assign(1,both);
             if(power.active())power.counters.panelBudget+=area(panel);
-        }else if(!panel.empty()&&!clean&&!(stable&&dock)){
+        }else if(stable&&dock){
+            // On commit the body and toolbar also change. Coalesce nearby
+            // dock updates instead of sending separate e-ink requests per label.
+            Rect bounds{};
+            uint64_t pixels=0;
+            for(auto d:damage)if(intersects(d,panel)){
+                bounds=unite(bounds,d);pixels+=area(d);
+            }
+            if(!bounds.empty()&&uint64_t(area(bounds))*4<=pixels*5){
+                damage.erase(std::remove_if(damage.begin(),damage.end(),[&](Rect d){
+                    return intersects(d,panel);
+                }),damage.end());
+                damage.push_back(bounds);
+            }
+        }else if(!panel.empty()&&!clean){
             auto popup=panel;
             bool changed=false;
             for(auto it=damage.begin();it!=damage.end();){
@@ -989,7 +1015,7 @@ public:
         battery.sample(lastInput);
         bool ui=false;const auto text=e.text,key=e.key;
         if(e.ctrl&&!raw.empty()&&(key==" "||key=="o"||key=="n"||key=="p"||key=="f"||key=="h")){
-            flashStatus("请先选词或取消");paint();return;
+            flashStatus(tr("请先选词或取消","Select or cancel first"));paint();return;
         }
         if(e.ctrl&&inputField()){
             if(key==" "&&!e.repeat){latinWord=false;finishLiteral();fieldEnglish=!fieldEnglish;paint();}
@@ -1068,7 +1094,7 @@ public:
                 if(!o.settings.empty()){
                     std::string error;
                     if(!atomicFile(o.settings,std::string(countModes[next])+"\n",error))
-                        status="统计设置无法保存";
+                        status=tr("统计设置无法保存","Could not save stats settings");
                 }
                 paint();
                 return;
@@ -1080,7 +1106,8 @@ public:
             if(key==" "){
                 latinWord=false;
                 finishLiteral();
-                if(e.shift)selectInputScheme(nextInputScheme());else english=!english;
+                if(e.shift){if(selectInputScheme(nextInputScheme()))english=false;}
+                else english=!english;
                 preferences();paint();return;
             }
             return;
@@ -1120,16 +1147,43 @@ public:
                 if(text.size()==1&&(std::isalnum(static_cast<unsigned char>(text[0]))||text=="_"||text=="'")){insert(text);paint();return;}
                 latinWord=false;
             }
+            if(!directInput()&&o.scheme==InputScheme::Japanese){
+                if(text.size()==1&&((text[0]>='a'&&text[0]<='z')||text=="-"||(text=="'"&&!raw.empty()))){
+                    if(raw.empty())radicalCursor=0;
+                    if(raw.size()<96)raw.insert(radicalCursor++,text);
+                    else flashStatus(tr("请先选字","Select a candidate first"));
+                    resetCandidates();changed();paint(false,false,true);return;
+                }
+                if(!raw.empty()){
+                    bool edit=true;
+                    if(key=="Left"){if(radicalCursor)--radicalCursor;}
+                    else if(key=="Right"){if(radicalCursor<raw.size())++radicalCursor;}
+                    else if(key=="Home")radicalCursor=0;
+                    else if(key=="End")radicalCursor=raw.size();
+                    else if(key=="Delete"){if(radicalCursor<raw.size())raw.erase(radicalCursor,1);}
+                    else if(key=="Backspace"){if(radicalCursor)raw.erase(--radicalCursor,1);}
+                    else if(key=="Enter"){finishLiteral();paint();return;}
+                    else if(text=="2"){auto value=kana(raw,true);clear();insert(value);paint();return;}
+                    else if(text=="1"){finishLiteral();paint();return;}
+                    else if(text==" "){select(0);paint();return;}
+                    else if(key=="PageUp"||key=="PageDown"||key=="Up"||key=="Down"||text=="="){
+                        turnCandidates(key=="PageDown"||key=="Down"||text=="=");paint();return;
+                    }else {edit=false;finishLiteral();}
+                    if(edit){
+                        resetCandidates();changed();paint(false,false,true);return;
+                    }
+                }
+            }
             if(!directInput()&&raw.empty()&&isWubi(o.scheme)&&text=="z"&&loadWubiHints()){
                 raw="z";radicalCursor=1;resetCandidates();changed();paint();return;
             }
-            if(!directInput()&&raw.empty()&&!isWubi(o.scheme)&&e.shift&&text=="U"&&loadRadicals()){
+            if(!directInput()&&raw.empty()&&o.scheme!=InputScheme::Japanese&&!isWubi(o.scheme)&&e.shift&&text=="U"&&loadRadicals()){
                 raw="U";radicalCursor=1;resetCandidates();changed();paint();return;
             }
             if(radicalActive()){
                 if(text.size()==1&&text[0]>='a'&&text[0]<='z'){
                     if(raw.size()<256)raw.insert(radicalCursor++,text);
-                    else flashStatus("请先选字");
+                    else flashStatus(tr("请先选字","Select a candidate first"));
                 }else if(key=="Left"){if(radicalCursor>1)--radicalCursor;}
                 else if(key=="Right"){if(radicalCursor<raw.size())++radicalCursor;}
                 else if(key=="Home")radicalCursor=1;
@@ -1140,7 +1194,7 @@ public:
                 else if(key=="PageUp"||key=="PageDown"||key=="Up"||key=="Down"||text=="-"||text=="="){
                     turnCandidates(key=="PageDown"||key=="Down"||text=="=");paint();return;
                 }else if(text==" "||(text.size()==1&&text[0]>='1'&&text[0]<='5')){
-                    if(composition.candidates.empty())flashStatus("请修正部件拼音，回车输入原文");
+                    if(composition.candidates.empty())flashStatus(tr("请修正部件拼音，回车输入原文","Check spelling or press Enter for raw text"));
                     else select(text==" "?0:text[0]-'1');
                     paint();return;
                 }else {finishLiteral();}
@@ -1160,9 +1214,9 @@ public:
                     const auto start=Clock::now();
                     available=rime.scheme(o.scheme);
                     std::cerr<<"IME initialization ms="<<std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-start).count()<<'\n';
-                    if(!available)status="输入引擎不可用，回车可保留拼写";
+                    if(!available)status=tr("输入引擎不可用，回车可保留拼写","IME unavailable. Enter keeps spelling");
                 }
-                if(raw.size()>=256){flashStatus("请先选词，再继续输入");paint();return;}
+                if(raw.size()>=256){flashStatus(tr("请先选词，再继续输入","Select before typing more"));paint();return;}
                 raw.insert(spellingCaret(),text);resetCandidates();
                 if(available&&rime.process(int(text[0])))drain();else available=false;
                 changed();paint(false,false,true);return;
@@ -1172,7 +1226,7 @@ public:
                     if(key=="Tab"){
                         if(!e.repeat){
                             if(rime.toggleCorrection(o.scheme,raw))resetCandidates();
-                            else flashStatus("请在完整拼写末尾切换纠错");
+                            else flashStatus(tr("请在完整拼写末尾切换纠错","Move to the end to toggle correction"));
                         }
                         paint();return;
                     }
@@ -1193,7 +1247,7 @@ public:
                 if(key=="Enter"){finishLiteral();paint();return;}
                 if(text==" "){
                     if(e.shift){finishLiteral();insert(" ");}
-                    else if(available){if(!composition.candidates.empty())select(0);else flashStatus("请修正拼音，回车输入原文");}
+                    else if(available){if(!composition.candidates.empty())select(0);else flashStatus(tr("请修正拼音，回车输入原文","Check spelling or press Enter for raw text"));}
                     else finishLiteral();
                     paint();return;
                 }
@@ -1243,12 +1297,12 @@ public:
         }
     }
     void screenKey(const std::string& key){
-        if(key=="Library"){showLibrary();paint();return;}
+        if(key=="Library"){if(raw.empty()&&!inputField())showLibrary();paint();return;}
         if(key=="Hide"){input.panelVisible=false;browseOrigin.reset();paint();return;}
         if(key=="Symbols"){symbols=!symbols;shiftOnce=false;paint();return;}
         if(key=="Shift"){shiftOnce=!shiftOnce;paint();return;}
         if(!raw.empty()&&(key=="Menu"||key=="Language"||key=="Undo")){
-            flashStatus("请先选词或取消");paint();return;
+            flashStatus(tr("请先选词或取消","Select or cancel first"));paint();return;
         }
         kw::KeyEvent e;
         e.pressed=true;
@@ -1333,8 +1387,9 @@ public:
         if(id=="expand"){input.panelVisible=true;browseOrigin.reset();paint();return;}
         if(!raw.empty()&&(view==View::Editor||inputField())&&id.rfind("candidate",0)!=0&&
            id.rfind("choice-",0)!=0&&id!="nav-back"){
-            flashStatus("请先选词或取消");paint();return;
+            flashStatus(tr("请先选词或取消","Select or cancel first"));paint();return;
         }
+        if(id=="font-slot"&&view==View::Fonts){showFonts(!alternateSlot);paint();return;}
         if(id=="interface-size"&&(view==View::Editor||view==View::Library)){cycleInterfaceSize();return;}
         auto press=[&](const std::string& key){kw::KeyEvent e;e.key=key;e.pressed=true;event(e);};
         if(id.rfind("digit-",0)==0){
@@ -1346,7 +1401,7 @@ public:
         if(id=="nav-back"){press("Escape");return;}
         if(id=="nav-copy"){press("c");return;}
         if(id=="nav-confirm"){press(view==View::MoveDocument?"Space":"Enter");return;}
-        if(id=="save-retry"){if(save())flashStatus("正文已保存");paint();return;}
+        if(id=="save-retry"){if(save())flashStatus(tr("正文已保存","Text saved"));paint();return;}
         if(id=="save-copy"){beginNew(true);paint();return;}
         if(id=="nav-exit"){kw::KeyEvent e;e.key="q";e.ctrl=e.pressed=true;event(e);return;}
         if(screenMode()&&view==View::Recover&&id=="window-footer")return;
@@ -1515,19 +1570,19 @@ public:
         if(now>=focusTimer.deadline()){
             focusTimer.pause(now);
             recordWriting();
-            if(!history.save())flashStatus("写作统计保存失败");
+            if(!history.save())flashStatus(tr("写作统计保存失败","Could not save stats"));
             paint();
         }
         if(zoomAt&&now>=*zoomAt)applyZoom();
         if(battery.collect(now))paint();
         if(now>=display.power.deadline()){
             powerSample();
-            if(!display.power.active())flashStatus("耗电记录写入失败");
+            if(!display.power.active())flashStatus(tr("耗电记录写入失败","Power log write failed"));
         }
         if(statusUntil&&now>=*statusUntil){statusUntil.reset();transientStatus.clear();paint();}
         if(lan.tick(now)){
             if(view==View::Export)view=View::Editor;
-            flashStatus("局域网互传已到期");
+            flashStatus(tr("局域网互传已到期","Sharing expired"));
             paint();
         }
         if(display.qualityPending()&&now>=lastInput+display.idleDelay())display.quality();
@@ -1578,7 +1633,7 @@ private:
     std::optional<std::string> recoveryBytes;std::vector<int> candidatePages{0};bool english=false,available=false,latinWord=false,typewriter=false,modified=false,recoveryDirty=false;
     bool saveBlocked=false,shutDown=false;
     bool distractionFree=false;
-    enum class View { Editor, Commands, Position, Stats, NewFolder, Library, MoveDocument, TrashDocument, NewFile, CopyFile, Rotation, Recover, Find, ReplaceQuery, ReplaceWith, Outline, Cards, NewCard, Read, Typography, Fonts, Export, Shelf, Query, Rename, Split, Goal };
+    enum class View { Editor, Commands, Position, Stats, NewFolder, Library, MoveDocument, TrashDocument, NewFile, CopyFile, Rotation, Recover, Find, ReplaceQuery, ReplaceWith, Outline, Cards, NewCard, Read, Typography, Fonts, Schemes, Export, Shelf, Query, Rename, Split, Goal };
     View view=View::Editor,newFileBack=View::Editor;
     std::vector<std::filesystem::path> files;
     std::filesystem::path pendingPath,managedFile,moveOrigin;
@@ -1599,6 +1654,16 @@ private:
     };
     std::vector<ReadingRow> readingRows;
     std::vector<std::string> fontChoices;
+    bool alternateSlot=false;
+    void showFonts(bool alternate){
+        alternateSlot=alternate;
+        view=View::Fonts;
+        fontChoices=kindleFonts(o);
+        if(alternate)fontChoices.emplace_back();
+        auto it=std::find(fontChoices.begin(),fontChoices.end(),alternate?o.alternate:o.font);
+        selected=it==fontChoices.end()?0:int(it-fontChoices.begin());
+        notice.clear();
+    }
     std::vector<size_t> readingPages;
     std::vector<int> bodyOffsets;
     int firstBodyX=24;
@@ -1636,7 +1701,7 @@ private:
             countMode==CountMode::Characters?value.characters:value.withPunctuation;
     }
     const char* unit()const{
-        return countMode==CountMode::Words?"字":countMode==CountMode::Characters?"字符":"含标点";
+        return countMode==CountMode::Words?tr("字","words"):countMode==CountMode::Characters?tr("字符","chars"):tr("含标点","incl. punctuation");
     }
     bool chartMonthly=false;
     int chartMonth=0,chartYear=0;
@@ -1683,8 +1748,8 @@ private:
     bool editorRange(std::string_view text){
         const size_t replaced=selection?std::max(*selection,doc.caret())-std::min(*selection,doc.caret()):0;
         const size_t bytes=doc.text().size()-replaced+text.size();
-        if(bytes>1024*1024){flashStatus("已达 1 MiB，未插入，请先分章");return false;}
-        if(bytes>=960*1024&&doc.text().size()<960*1024)flashStatus("已接近 1 MiB，建议分章");
+        if(bytes>1024*1024){flashStatus(tr("已达 1 MiB，未插入，请先分章","1 MiB limit. Split the chapter"));return false;}
+        if(bytes>=960*1024&&doc.text().size()<960*1024)flashStatus(tr("已接近 1 MiB，建议分章","Close to 1 MiB. Split soon"));
         if(selection&&*selection!=doc.caret()){
             const auto range=std::minmax({*selection,doc.caret()});
             if(doc.replaceRange(range.first,range.second,text)){selection.reset();return true;}
@@ -1695,27 +1760,27 @@ private:
     void insert(const std::string& text){
         if(text.empty())return;
         if(inputField()){
-            if(field.text().size()+text.size()<=(naming()?120U:480U))field.insert(text);
+            if(field.text().size()+text.size()<=(naming()?120U:480U)){field.insert(text);notice.clear();}
+            else notice=tr("输入过长，请缩短","Text too long");
         }else if(editorRange(text))edited();
     }
+    static constexpr std::array<InputScheme,7> schemes{
+        InputScheme::Full,InputScheme::Sogou,InputScheme::Flypy,InputScheme::Natural,
+        InputScheme::Wubi86,InputScheme::Wubi98,InputScheme::Japanese
+    };
+    int schemeIndex()const{
+        return int(std::find(schemes.begin(),schemes.end(),o.scheme)-schemes.begin());
+    }
     InputScheme nextInputScheme()const{
-        switch(o.scheme){
-            case InputScheme::Full:return InputScheme::Sogou;
-            case InputScheme::Sogou:return InputScheme::Flypy;
-            case InputScheme::Flypy:return InputScheme::Natural;
-            case InputScheme::Natural:return InputScheme::Wubi86;
-            case InputScheme::Wubi86:return InputScheme::Wubi98;
-            case InputScheme::Wubi98:return InputScheme::Full;
-            default:return InputScheme::Full;
-        }
+        return schemes[(schemeIndex()+1)%schemes.size()];
     }
     bool selectInputScheme(InputScheme scheme){
-        if(rime.ready()&&!rime.scheme(scheme)){status="输入方案切换失败";return false;}
+        if(scheme!=InputScheme::Japanese&&rime.ready()&&!rime.scheme(scheme)){status=tr("输入方案切换失败","Could not change input method");return false;}
         o.scheme=scheme;
         return true;
     }
     Element interfaceSizeButton(int x,int y){
-        static constexpr std::array<const char*,3> labels{"字号 小","字号 中","字号 大"};
+        static const std::array<const char*,3> labels{tr("字号 小","Size S"),tr("字号 中","Size M"),tr("字号 大","Size L")};
         const std::string label=labels[o.interfaceSize];
         const int width=layoutText(label,o.width,measure()).rows.front().width+12;
         return {"interface-size",label,{x,y,width,lh()},68};
@@ -1735,7 +1800,7 @@ private:
         if(english)values<<' '<<scheme;
         if(o.interfaceSize)values<<" ui "<<o.interfaceSize;
         values<<'\n';
-        if(!atomicFile(o.preferences,values.str(),error))status="写作设置无法保存";
+        if(!atomicFile(o.preferences,values.str(),error))status=tr("写作设置无法保存","Could not save preferences");
     }
     std::optional<Clock::time_point> zoomAt;
     int pendingFontPx=0;
@@ -1775,7 +1840,7 @@ private:
             offset=body.find(search,fromStart?0:doc.caret());
             if(offset==std::string::npos)offset=body.find(search);
         }
-        if(offset==std::string::npos){status="没有找到匹配文字";return false;}
+        if(offset==std::string::npos){status=tr("没有找到匹配文字","No matches");return false;}
         selection=offset;
         doc.setCaret(offset+search.size());
         status.clear();
@@ -1792,7 +1857,7 @@ private:
             const auto found=body.find(search,from);
             const size_t chunk=(found==std::string::npos?body.size():found)-from;
             if(revised.size()+chunk+(found==std::string::npos?0:replacement.size())>maxBytes){
-                notice="替换后的文稿超出大小限制";return;
+                notice=tr("替换后的文稿超出大小限制","Replacement exceeds size limit");return;
             }
             revised.append(body,from,chunk);
             if(found==std::string::npos)break;
@@ -1800,21 +1865,21 @@ private:
             from=found+search.size();
             ++count;
         }
-        if(!count){notice="没有找到匹配文字";return;}
+        if(!count){notice=tr("没有找到匹配文字","No matches");return;}
         if(revised!=body&&doc.replaceRange(0,body.size(),revised))edited();
         selection.reset();view=View::Editor;
-        status="已替换 "+std::to_string(count)+" 处";
+        status=tr("已替换 ","Replaced ")+std::to_string(count)+tr(" 处"," matches");
     }
     void submitField(){
         if(view==View::ReplaceWith){
-            if(!selection||*selection==doc.caret()){notice="没有找到匹配文字";return;}
+            if(!selection||*selection==doc.caret()){notice=tr("没有找到匹配文字","No matches");return;}
             if(editorRange(field.text()))edited();
-            else {notice="替换后的文稿超出大小限制";return;}
+            else {notice=tr("替换后的文稿超出大小限制","Replacement exceeds size limit");return;}
             view=View::Editor;
             findNext(false);
             return;
         }
-        if(field.text().empty()){notice="请输入要查找的文字";return;}
+        if(field.text().empty()){notice=tr("请输入要查找的文字","Enter search text");return;}
         search=field.text();
         if(!findNext(true)){notice=status;return;}
         if(view==View::ReplaceQuery){view=View::ReplaceWith;field.setText({});notice.clear();}
@@ -2145,7 +2210,8 @@ private:
     }
     // A capital U is never passed to the ordinary pinyin or Wubi speller.
     bool learning()const{return isWubi(o.scheme)&&!raw.empty()&&raw.front()=='z'&&!wubiHints.empty();}
-    bool radicalActive()const{return (!raw.empty()&&raw.front()=='U')||learning();}
+    bool japaneseActive()const{return o.scheme==InputScheme::Japanese&&!raw.empty();}
+    bool radicalActive()const{return japaneseActive()||(!raw.empty()&&raw.front()=='U')||learning();}
     std::vector<std::string> wubiHints;
     bool loadWubiHints(){
         if(!wubiHints.empty())return true;
@@ -2168,6 +2234,11 @@ private:
     Composition radicalPage(int offset,int count){
         Composition page{raw,raw,{},false,radicalCursor};
         readingHints.clear();
+        if(japaneseActive()){
+            for(int i=offset;i<2&&i<offset+count;++i)page.candidates.push_back(kana(raw,i==1));
+            page.more=offset+count<2;
+            return page;
+        }
         if(raw.size()==1)return page;
         const auto prefix=raw.substr(1)+"\t";
         const auto& table=learning()?wubiHints:radicals;
@@ -2236,6 +2307,7 @@ private:
     }
     void finishLiteral(){
         if(raw.empty())return;
+        if(japaneseActive()){auto value=kana(raw);clear();insert(value);return;}
         // ExpressEditor preserves already confirmed segments on Return.
         if(!radicalActive()&&available&&!isWubi(o.scheme)&&rime.process(0xff0d)){
             drain();resetCandidates();if(raw.empty())return;
@@ -2245,13 +2317,13 @@ private:
     void finish(){if(radicalActive()){finishLiteral();return;}for(int i=0;i<64&&!raw.empty()&&available;i++){composition=rime.snapshot();if(composition.candidates.empty())break;if(!rime.select(0))break;drain();}if(!raw.empty())finishLiteral();}
     const std::vector<std::string>& commands()const{
         static const std::vector<std::string> values={
-            "打开文稿    Ctrl+O","新建文稿    Ctrl+N","屏幕方向    Ctrl+G",
-            "专注模式","打字机滚动","淡化非当前行","输入方案","保存文稿",
-            "清屏刷新    Ctrl+R","保存并退出    Ctrl+Q",
-            "查找文字    Ctrl+F","查找并替换    Ctrl+H","文稿大纲    Ctrl+Shift+O",
-            "另存一份    Ctrl+Shift+S","放大字号    Ctrl+=","缩小字号    Ctrl+-","重新连接输入引擎",
-            "素材卡片库    Ctrl+Shift+M","保存选区或当前段为素材","阅读预览    Ctrl+B","排版样式","字体 · Kindle 已安装字体","Obsidian 局域网互传",
-            "打字机位置 (%)","写作统计","文稿工具  ›","显示与输入  ›","维护  ›","历史版本","保存重要版本","章节顺序与合稿","从光标处分章","对照回传稿    Ctrl+D","添加书签    Ctrl+K","文稿书签    Ctrl+Shift+K","使用帮助    Ctrl+/","删除当前文稿…","刷新策略","候选位置"
+            tr("打开文稿    Ctrl+O","Open    Ctrl+O"),tr("新建文稿    Ctrl+N","New    Ctrl+N"),tr("屏幕方向    Ctrl+G","Orientation    Ctrl+G"),
+            tr("专注模式","Focus mode"),tr("打字机滚动","Typewriter scrolling"),tr("淡化非当前行","Dim other lines"),tr("输入方案","Input method"),tr("保存文稿","Save"),
+            tr("清屏刷新    Ctrl+R","Refresh    Ctrl+R"),tr("保存并退出    Ctrl+Q","Save & quit    Ctrl+Q"),
+            tr("查找文字    Ctrl+F","Find    Ctrl+F"),tr("查找并替换    Ctrl+H","Replace    Ctrl+H"),tr("文稿大纲    Ctrl+Shift+O","Outline    Ctrl+Shift+O"),
+            tr("另存一份    Ctrl+Shift+S","Save as    Ctrl+Shift+S"),tr("放大字号    Ctrl+=","Larger text    Ctrl+="),tr("缩小字号    Ctrl+-","Smaller text    Ctrl+-"),tr("重新连接输入引擎","Restart input engine"),
+            tr("素材卡片库    Ctrl+Shift+M","Cards    Ctrl+Shift+M"),tr("保存选区或当前段为素材","Save selection or paragraph as card"),tr("阅读预览    Ctrl+B","Read    Ctrl+B"),tr("排版样式","Typography"),tr("字体 · Kindle 已安装字体","Fonts"),tr("Obsidian 局域网互传","Obsidian Wi-Fi transfer"),
+            tr("打字机位置 (%)","Typing position (%)"),tr("写作统计","Writing stats"),tr("文稿工具  ›","Document tools  ›"),tr("显示与输入  ›","Display & input  ›"),tr("维护  ›","Maintenance  ›"),tr("历史版本","History"),tr("保存重要版本","Save version"),tr("章节顺序与合稿","Arrange & merge chapters"),tr("从光标处分章","Split at cursor"),tr("对照回传稿    Ctrl+D","Compare revision    Ctrl+D"),tr("添加书签    Ctrl+K","Bookmark    Ctrl+K"),tr("文稿书签    Ctrl+Shift+K","Bookmarks    Ctrl+Shift+K"),tr("使用帮助    Ctrl+/","Help    Ctrl+/"),tr("删除当前文稿…","Delete document…"),tr("刷新策略","Refresh mode"),tr("候选位置","Candidates")
         };
         return values;
     }
@@ -2333,7 +2405,7 @@ private:
     std::vector<Path> batchActions;
     bool finalTrash=false;
     void beginBatchAction(bool trash){
-        if(picked.empty()){notice="请先勾选文稿或文件夹";return;}
+        if(picked.empty()){notice=tr("请先勾选文稿或文件夹","Select files or folders first");return;}
         // Moving a directory carries all descendants, including recovery files.
         for(const auto& path:picked){
             auto parent=path.parent_path();
@@ -2352,23 +2424,23 @@ private:
     }
     bool moveItem(const Path& source,bool trash){
         const bool directory=folder(source);
-        if(directory&&!trash&&under(libraryFolder,source)){notice="不能移入自身或子文件夹";return false;}
+        if(directory&&!trash&&under(libraryFolder,source)){notice=tr("不能移入自身或子文件夹","Cannot move into itself or a subfolder");return false;}
         if(!documentTrashed&&under(currentFile(),source))checkpoint();
         auto destination=trash?source.parent_path():libraryFolder;
         if(trash){
             const auto trashRoot=libraryRoot/".trash";
             std::error_code error;
             std::filesystem::create_directory(trashRoot,error);
-            if(!safeFolder(trashRoot)){notice="无法打开废纸篓";return false;}
+            if(!safeFolder(trashRoot)){notice=tr("无法打开废纸篓","Cannot open Trash");return false;}
             std::string pattern=(trashRoot/"文稿-XXXXXX").string();
-            if(!mkdtemp(pattern.data())){notice="无法创建废纸篓项目";return false;}
+            if(!mkdtemp(pattern.data())){notice=tr("无法创建废纸篓项目","Cannot create Trash entry");return false;}
             destination=pattern;
         }
         const auto target=destination/source.filename();
         std::string error;
         if(trash&&!atomicFile((destination/".origin").string(),source.parent_path().lexically_relative(libraryRoot).string(),error)){
             std::error_code ignored;std::filesystem::remove(destination,ignored);
-            notice="无法保存恢复路径";return false;
+            notice=tr("无法保存恢复路径","Cannot save restore path");return false;
         }
         if(!(directory?moveFolder:moveDocument)(source.string(),target.string(),error)){
             if(trash){
@@ -2384,26 +2456,26 @@ private:
     }
     void completeFileAction(bool trash){
         if(!preserveCurrent())return;
-        if(!safeFolder(libraryFolder)){notice="无法访问文稿目录";return;}
+        if(!safeFolder(libraryFolder)){notice=tr("无法访问文稿目录","Folder unavailable");return;}
         if(batchActions.empty()){
-            if(!safeFolder(managedFile.parent_path())){notice="无法访问文稿目录";return;}
+            if(!safeFolder(managedFile.parent_path())){notice=tr("无法访问文稿目录","Folder unavailable");return;}
             if(!moveItem(managedFile,trash))return;
             if(trash)libraryFolder=managedFile.parent_path();
             showLibrary();
-            notice=trash?"已移入废纸篓":"文稿已移动";
+            notice=trash?tr("已移入废纸篓","Moved to Trash"):tr("文稿已移动","Moved");
             return;
         }
         std::set<std::string> names;
         for(const auto& path:batchActions){
             if(!safeFolder(path.parent_path())||(!regular(path)&&!folder(path))){
-                notice="所选项目已变动，请取消后重选";return;
+                notice=tr("所选项目已变动，请取消后重选","Selection changed. Select again");return;
             }
             if(trash)continue;
-            if(folder(path)&&under(libraryFolder,path)){notice="不能移入自身或子文件夹";return;}
+            if(folder(path)&&under(libraryFolder,path)){notice=tr("不能移入自身或子文件夹","Cannot move into itself or a subfolder");return;}
             auto name=path.filename().string();
             for(auto& ch:name)if(ch>='A'&&ch<='Z')ch=char(ch-'A'+'a');
             if(!names.insert(name).second||(path.parent_path()!=libraryFolder&&reservedName(libraryFolder/path.filename()))){
-                notice="同名冲突，未移动："+path.filename().string();return;
+                notice=tr("同名冲突，未移动：","Name in use. Skipped ")+path.filename().string();return;
             }
         }
         size_t done=0,skipped=0;
@@ -2413,7 +2485,7 @@ private:
                 auto error=notice;
                 if(!safeFolder(moveOrigin))moveOrigin=libraryRoot;
                 returnToPicks();
-                notice="完成 "+std::to_string(done)+" 项，已停止："+error;
+                notice=tr("完成 ","Completed ")+std::to_string(done)+tr(" 项，已停止："," items. Stopped at ")+error;
                 return;
             }
             ++done;
@@ -2424,8 +2496,8 @@ private:
         batchActions.clear();picked.clear();
         if(!safeFolder(libraryFolder))libraryFolder=libraryRoot;
         showLibrary();
-        notice=std::string(trash?"已移入废纸篓 ":"已移动 ")+std::to_string(done)+" 项";
-        if(skipped)notice+="，原位跳过 "+std::to_string(skipped)+" 项";
+        notice=std::string(trash?tr("已移入废纸篓 ","Trashed "):tr("已移动 ","Moved "))+std::to_string(done)+tr(" 项"," items");
+        if(skipped)notice+=tr("，原位跳过 ",", already here ")+std::to_string(skipped)+tr(" 项"," items");
     }
     struct LibraryDetails {
         bool directory=false;
@@ -2552,7 +2624,7 @@ private:
         if(pos!=files.end())selected=int(pos-files.begin());
         std::string error;
         if(!o.preferences.empty()&&!atomicFile(o.preferences+".sort",std::to_string(libraryOrder)+"\n",error))
-            notice="排序设置无法保存";
+            notice=tr("排序设置无法保存","Could not save sort order");
         paint();
     }
     void showLibrary(bool cards=false,bool moving=false){
@@ -2567,7 +2639,7 @@ private:
         const auto directory=cards?cardDirectory():documentDirectory();
         if(cards){
             std::filesystem::create_directories(directory,error);
-            if(error){notice="无法访问素材卡片目录";return;}
+            if(error){notice=tr("无法访问素材卡片目录","Cards folder unavailable");return;}
         }
         std::vector<std::filesystem::path> folders;
         const std::filesystem::directory_iterator end;
@@ -2607,7 +2679,7 @@ private:
         if(!cards&&directory!=libraryRoot)files.insert(files.begin(),directory.parent_path());
         auto active=std::find(files.begin(),files.end(),current);
         if(active!=files.end())selected=static_cast<int>(active-files.begin());
-        if(error)notice=cards?"无法读取素材卡片目录":"无法读取文稿目录";
+        if(error)notice=cards?tr("无法读取素材卡片目录","Cannot read cards folder"):tr("无法读取文稿目录","Cannot read documents");
     }
     struct Paragraph {std::size_t start,end;};
     std::vector<Paragraph> paragraphs()const{
@@ -2659,17 +2731,17 @@ private:
             if(block!=blocks.end())cardText=doc.text().substr(block->start,block->end-block->start);
         }
         view=View::NewCard;latinWord=false;fieldEnglish=true;field.setText({});notice.clear();
-        if(cardText.empty())notice="当前段为空";
+        if(cardText.empty())notice=tr("当前段为空","Empty paragraph");
     }
     void insertCard(const std::filesystem::path& path){
         try{
             DocumentStore card(path.string());
-            if(card.original().empty()){notice="此素材为空";return;}
-            if(!editorRange(card.original())){notice="无法插入素材，文稿可能已达大小限制";return;}
+            if(card.original().empty()){notice=tr("此素材为空","Empty card");return;}
+            if(!editorRange(card.original())){notice=tr("无法插入素材，文稿可能已达大小限制","Cannot insert. Check document size");return;}
             view=View::Editor;
             edited();
         }catch(const std::exception& error){
-            notice="无法读取此素材";
+            notice=tr("无法读取此素材","Cannot read card");
             std::cerr<<"Read material card: "<<error.what()<<'\n';
         }
     }
@@ -2681,7 +2753,7 @@ private:
     bool preserveCurrent(){
         finishLiteral();
         if(!modified||save())return true;
-        notice="当前文稿保存失败";
+        notice=tr("当前文稿保存失败","Cannot save current file");
         return false;
     }
     void openDocument(const std::filesystem::path& path,bool recover=false){
@@ -2708,57 +2780,57 @@ private:
             std::cerr<<"Editor document loaded; bytes="<<doc.text().size()<<'\n';
         }catch(const std::exception& error){
             std::cerr<<"Open document: "<<error.what()<<'\n';
-            notice="无法打开此文稿";
+            notice=tr("无法打开此文稿","Cannot open file");
         }
     }
     void createDocument(){
-        if(view==View::Query&&fileName.empty()){notice="请输入关键词";return;}
+        if(view==View::Query&&fileName.empty()){notice=tr("请输入关键词","Enter keywords");return;}
         if(view==View::Query){browse(Shelf::Results,fileName);return;}
-        if(fileName.empty()){notice="请输入名称";return;}
-        if(fileName.size()>156){notice="名称过长，请缩短后重试";return;}
+        if(fileName.empty()){notice=tr("请输入名称","Enter a name");return;}
+        if(fileName.size()>156){notice=tr("名称过长，请缩短后重试","Shorten the name");return;}
         // Use the portable filename rules for Kindle's shared document storage.
         // Leave the field intact so the writer can choose the replacement.
         const auto unsupported=fileName.find_first_of("/\\:*?\"<>|");
         if(unsupported!=std::string::npos){
-            notice="名称不支持「"+fileName.substr(unsupported,1)+"」，请修改";
+            notice=tr("名称不支持「","Remove “")+fileName.substr(unsupported,1)+tr("」，请修改","” from the name");
             return;
         }
         if(std::any_of(fileName.begin(),fileName.end(),[](unsigned char c){return c<32||c==127;})){
-            notice="名称含控制字符，请删除后重试";return;
+            notice=tr("名称含控制字符，请删除后重试","Remove control characters");return;
         }
         if(fileName.front()=='.'||fileName.back()=='.'||fileName.back()==' '){
-            notice="名称不能以句点开头，或以句点、空格结尾";return;
+            notice=tr("名称不能以句点开头，或以句点、空格结尾","No leading dot or trailing dots or spaces");return;
         }
         const bool card=view==View::NewCard;
-        if(card&&cardText.empty()){notice="当前段为空";return;}
+        if(card&&cardText.empty()){notice=tr("当前段为空","Empty paragraph");return;}
         const bool rescue=view==View::CopyFile&&modified&&!save();
         if(!card&&!rescue&&!preserveCurrent())return;
         const auto directory=card?cardDirectory():documentDirectory();
         if(card){
             std::error_code error;
             std::filesystem::create_directories(directory,error);
-            if(error){notice="无法创建素材卡片目录";return;}
+            if(error){notice=tr("无法创建素材卡片目录","Cannot create cards folder");return;}
         }
         auto path=directory/fileName;
         if(view==View::NewFolder){
             std::error_code error;
-            if(!std::filesystem::create_directory(path,error)){notice="无法创建文件夹，名称可能已存在";return;}
+            if(!std::filesystem::create_directory(path,error)){notice=tr("无法创建文件夹，名称可能已存在","Cannot create folder. Check name");return;}
             libraryFolder=path;showLibrary();return;
         }
         if(!(view==View::Rename&&folder(managedFile))&&path.extension()!=".md"&&path.extension()!=".txt")path+=view==View::Rename?managedFile.extension().string():".md";
-        if(view!=View::Rename&&reservedName(path)){notice=regular(path)?"文件名已存在":"有同名恢复资料，请换名";return;}
+        if(view!=View::Rename&&reservedName(path)){notice=regular(path)?tr("文件名已存在","Name already in use"):tr("有同名恢复资料，请换名","Recovery file exists. Rename");return;}
         if(view==View::Split){splitChapter(path);return;}
         if(view==View::Rename){
             std::string error;
             auto order=chapterFiles();
-            if(!safeFolder(directory)||!(folder(managedFile)?moveFolder:moveDocument)(managedFile.string(),path.string(),error)){notice=error.empty()?"重命名失败":error;return;}
+            if(!safeFolder(directory)||!(folder(managedFile)?moveFolder:moveDocument)(managedFile.string(),path.string(),error)){notice=error.empty()?tr("重命名失败","Rename failed"):error;return;}
             relocateOpenFile(managedFile,path,false);
             std::replace(order.begin(),order.end(),managedFile,path);
-            showLibrary();notice=saveOrder(order)?"已重命名":"已重命名，排序保存失败";return;
+            showLibrary();notice=saveOrder(order)?tr("已重命名","Renamed"):tr("已重命名，排序保存失败","Renamed. Sort order not saved");return;
         }
         std::string error;
         if(!createFileExclusive(path.string(),card?cardText:view==View::CopyFile?doc.text():std::string{},error)){
-            notice=errno==EEXIST?"文件名已存在":"无法保存文稿";
+            notice=errno==EEXIST?tr("文件名已存在","Name already in use"):tr("无法保存文稿","Save failed");
             std::cerr<<"Create document: "<<error<<'\n';
             return;
         }
@@ -2766,23 +2838,23 @@ private:
             // Switch only after the independent copy has been written and read back.
             try{
                 DocumentStore copy(path.string());
-                if(copy.original()!=doc.text()||copy.pendingRecovery()){notice="副本校验失败，请换名";return;}
+                if(copy.original()!=doc.text()||copy.pendingRecovery()){notice=tr("副本校验失败，请换名","Copy verification failed. Rename");return;}
                 if(recoveryBytes)store.clearRecoveryIfMatches(*recoveryBytes);
                 store=std::move(copy);o.file=path.string();state={};state.opened=std::time(nullptr);
                 recoveryBytes.reset();recoveryDirty=saveBlocked=modified=false;
                 savedCounts=countWriting(doc.text());rememberedPage=0;snapshotDue=true;
-                view=View::Editor;status.clear();updateLayout();flashStatus("已切换至副本，原文件未改动");
-            }catch(const std::exception&){notice="无法校验副本，请换名";}
+                view=View::Editor;status.clear();updateLayout();flashStatus(tr("已切换至副本，原文件未改动","Editing copy. Original unchanged"));
+            }catch(const std::exception&){notice=tr("无法校验副本，请换名","Cannot verify copy. Rename");}
             return;
         }
-        if(card){view=View::Editor;status="素材卡片已保存";cardText.clear();}
+        if(card){view=View::Editor;status=tr("素材卡片已保存","Card saved");cardText.clear();}
         else openDocument(path);
     }
     std::string snapshotName,lastReceipt;
     bool snapshotUpdated=false;
     bool receiptChanged=false;
     void acknowledge(const Path& file,bool duplicate){
-        lastReceipt=(duplicate?"已有 ":"收到 ")+file.filename().string();
+        lastReceipt=(duplicate?tr("已有 ","Already present "):tr("收到 ","Received "))+file.filename().string();
         flashStatus(lastReceipt);receiptChanged=true;
     }
     std::string receiveNote(const std::string& payload){
@@ -2840,7 +2912,7 @@ private:
             if(!createFileExclusive(file.string(),content,error))return {};
             ++lan.received;
             if(!link.source.empty()&&!writeState(file,link)){
-                lastReceipt="已另存，关联失败";receiptChanged=true;return {};
+                lastReceipt=tr("已另存，关联失败","Saved separately. Link failed");receiptChanged=true;return {};
             }
             acknowledge(file,false);
             return file.filename().string();
@@ -2871,43 +2943,43 @@ private:
         std::error_code ec;
         for(const auto& root:roots){
             if(!folder(root)){
-                if(!regular(root)){batchMessage="所选项目已变动";return;}
+                if(!regular(root)){batchMessage=tr("所选项目已变动","Selection changed");return;}
                 paths.insert(root);
                 continue;
             }
-            if(!safeFolder(root)){batchMessage="请从文稿目录选择";return;}
+            if(!safeFolder(root)){batchMessage=tr("请从文稿目录选择","Select from Documents");return;}
             for(std::filesystem::recursive_directory_iterator it(root,ec),end;!ec&&it!=end;it.increment(ec)){
                 const auto file=it->path();
-                if(++scanned>3000){batchMessage="目录过大，请选子目录";return;}
+                if(++scanned>3000){batchMessage=tr("目录过大，请选子目录","Too many files. Pick a subfolder");return;}
                 if(file.filename().string().front()=='.'){it.disable_recursion_pending();continue;}
-                if(it.depth()>12){batchMessage="目录过深，请选子目录";return;}
+                if(it.depth()>12){batchMessage=tr("目录过深，请选子目录","Too many levels. Pick a subfolder");return;}
                 if((file.extension()==".md"||(fromList&&documentEntry(file)))&&regular(file))paths.insert(file);
-                if(paths.size()>100){batchMessage="超过 100 篇，请减少选择";return;}
+                if(paths.size()>100){batchMessage=tr("超过 100 篇，请减少选择","Select up to 100 files");return;}
             }
-            if(ec){batchMessage="目录读取失败";return;}
+            if(ec){batchMessage=tr("目录读取失败","Cannot read folder");return;}
         }
-        if(paths.empty()){batchMessage="没有可传输的文稿";return;}
+        if(paths.empty()){batchMessage=tr("没有可传输的文稿","No files to share");return;}
         // Build the replacement off to the side. A failed scan leaves the old set intact.
         auto next=(wholeFolder||fromList)?decltype(lan.batch){}:lan.batch;
         size_t total=0;
         for(const auto& pair:next)total+=pair.second.size();
         for(const auto& path:paths){
             const auto rel=path.lexically_relative(libraryRoot).generic_string();
-            if(!validUtf8(rel)||!safeFolder(path.parent_path())||!regular(path)){batchMessage="无法读取所选稿件";return;}
-            if(next.size()>=100&&!next.count(rel)){batchMessage="最多 100 篇";return;}
+            if(!validUtf8(rel)||!safeFolder(path.parent_path())||!regular(path)){batchMessage=tr("无法读取所选稿件","Cannot read selection");return;}
+            if(next.size()>=100&&!next.count(rel)){batchMessage=tr("最多 100 篇","100 files maximum");return;}
             auto& text=next[rel];
             total-=text.size();
-            if(std::filesystem::file_size(path,ec)>8*1024*1024-total||ec){batchMessage="批量上限 8 MiB";return;}
+            if(std::filesystem::file_size(path,ec)>8*1024*1024-total||ec){batchMessage=tr("批量上限 8 MiB","8 MiB batch limit");return;}
             try{text=DocumentStore(path.string()).original();}
-            catch(...){batchMessage="读取失败，清单未变";return;}
+            catch(...){batchMessage=tr("读取失败，清单未变","Read failed. List unchanged");return;}
             total+=text.size();
-            if(total>8*1024*1024){batchMessage="批量上限 8 MiB";return;}
+            if(total>8*1024*1024){batchMessage=tr("批量上限 8 MiB","8 MiB batch limit");return;}
         }
         if(fromList){
             if(!startTransfer("")){batchMessage=lan.error();return;}
             // A list-only session must never expose the editor buffer.
             lan.batchOnly=true;lan.revision.clear();lan.stale={};
-            lan.updateSnapshot("","批量清单");
+            lan.updateSnapshot("",tr("批量清单","Transfer list"));
             confirmFolder=false;
             picked.clear();picking=false;view=View::Export;
         }
@@ -2915,7 +2987,7 @@ private:
     }
     void showExport(){
         if(view!=View::Editor&&view!=View::Commands&&view!=View::Export)return;
-        if(!raw.empty()){view=View::Editor;status="请先完成或取消当前组词";return;}
+        if(!raw.empty()){view=View::Editor;status=tr("请先完成或取消当前组词","Select or cancel first");return;}
         if(!save()){view=View::Editor;return;}
         const bool reuse=lan.active();
         if(!startTransfer(doc.text())){view=View::Editor;status=lan.error();return;}
@@ -2932,20 +3004,20 @@ private:
         const auto url=lan.url();
         const auto slash=url.find('/',7);
         const std::string base=url.substr(0,slash+1),secret=url.substr(slash+1);
-        std::vector<std::string> lines={lan.batchOnly?"Obsidian 点「取回清单」":(snapshotUpdated?"已更新  ":"更新快照 U  ")+snapshotName,base};
+        std::vector<std::string> lines={lan.batchOnly?tr("Obsidian 点「取回清单」","Fetch the list in Obsidian"):(snapshotUpdated?tr("已更新  ","Updated  "):tr("更新快照 U  ","Update U  "))+snapshotName,base};
         // Keep the 32-character token and its trailing slash intact. Narrow
         // screens wrap on scalar boundaries, with no inserted path characters.
         for(auto& part:layoutText(secret,width-48,measure()).rows)lines.push_back(std::move(part.text));
-        if(lan.firewallUnavailable())lines.push_back("防火墙放行未确认，请检查连接");
+        if(lan.firewallUnavailable())lines.push_back(tr("防火墙放行未确认，请检查连接","Check firewall and connection"));
         const auto batchRow=lines.size();
-        if(lan.batchOnly)lines.push_back("已共享 "+std::to_string(lan.batch.size())+" 篇   Esc 返回文稿");
-        else lines.push_back(batchMessage.empty()?"清单 "+std::to_string(lan.batch.size())+" 篇   B 加入本篇   C 清空":batchMessage);
-        if(!lan.batchOnly)lines.push_back(confirmFolder?"再按 F 替换清单并共享子目录":"F 共享本目录及子目录 .md");
+        if(lan.batchOnly)lines.push_back(tr("已共享 ","Sharing ")+std::to_string(lan.batch.size())+tr(" 篇   Esc 返回文稿"," files   Esc Back"));
+        else lines.push_back(batchMessage.empty()?tr("清单 ","List ")+std::to_string(lan.batch.size())+tr(" 篇   B 加入本篇   C 清空"," files   B Add   C Clear"):batchMessage);
+        if(!lan.batchOnly)lines.push_back(confirmFolder?tr("再按 F 替换清单并共享子目录","Press F again to replace and share subfolders"):tr("F 共享本目录及子目录 .md","F Share .md files including subfolders"));
         const auto toggle=lines.size();
-        lines.push_back(lan.inbox?"已允许接收   I 关闭":"接收已关   I 允许接收");
+        lines.push_back(lan.inbox?tr("已允许接收   I 关闭","Receiving on   I Disable"):tr("接收已关   I 允许接收","Receiving off   I Enable"));
         const auto inboxRow=lines.size();
-        lines.push_back("收件箱 O   "+(lastReceipt.empty()?"本次新增 "+std::to_string(lan.received)+" 篇":lastReceipt));
-        lines.push_back(lan.batchOnly?"停止共享 Enter   返回 Esc":"对照 D   停止 Enter   返回 Esc");
+        lines.push_back(tr("收件箱 O   ","Inbox O   ")+(lastReceipt.empty()?tr("本次新增 ","New ")+std::to_string(lan.received)+tr(" 篇"," files"):lastReceipt));
+        lines.push_back(lan.batchOnly?tr("停止共享 Enter   返回 Esc","Enter Stop   Esc Back"):tr("对照 D   停止 Enter   返回 Esc","D Compare   Enter Stop   Esc Back"));
         const auto qr=qrcodegen::QrCode::encodeText(url.c_str(),qrcodegen::QrCode::Ecc::MEDIUM);
         const int modules=qr.getSize()+8;
         const int textHeight=(int(lines.size())+1)*row+22;
@@ -2955,7 +3027,7 @@ private:
         const int x=(o.width-width)/2,y=(o.height-height)/2;
         Scene frame{
             {"export-window","",{x,y,width,height},0,255,true},
-            {"export-title","Obsidian 互传 · 5 分钟",{x+16,y+8,width-32,row},0,255,true}
+            {"export-title",tr("Obsidian 互传 · 5 分钟","Obsidian · 5 min"),{x+16,y+8,width-32,row},0,255,true}
         };
         if(qrHeight){
             const int qrX=(o.width-qrHeight)/2+4*module,qrY=y+row+10+4*module;
@@ -2977,17 +3049,17 @@ private:
         if(screenMode()){
             const auto area=frame.back().box;
             frame.pop_back();
-            button(frame,"nav-confirm","停止共享",{area.x,area.y,area.width/2,area.height});
-            button(frame,"nav-back","返回",{area.x+area.width/2,area.y,area.width/2,area.height});
+            button(frame,"nav-confirm",tr("停止共享","Stop sharing"),{area.x,area.y,area.width/2,area.height});
+            button(frame,"nav-back",tr("返回","Back"),{area.x+area.width/2,area.y,area.width/2,area.height});
         }
         display.queue(std::move(frame),clean);
     }
     void copyRecovery(){
         try{
-            if(!safeFolder(std::filesystem::absolute(pendingPath).parent_path())){notice="无法访问原目录";return;}
+            if(!safeFolder(std::filesystem::absolute(pendingPath).parent_path())){notice=tr("无法访问原目录","Original folder unavailable");return;}
             DocumentStore source(pendingPath.string());
             auto recovery=source.pendingRecovery();
-            if(!recovery){notice="恢复资料已变化，请重新打开";return;}
+            if(!recovery){notice=tr("恢复资料已变化，请重新打开","Recovery data changed. Reopen");return;}
             std::string error;
             for(int i=1;i<=999;++i){
                 auto name="恢复稿-"+std::to_string(i)+(pendingPath.extension()==".txt"?".txt":".md");
@@ -2995,16 +3067,16 @@ private:
                 if(reservedName(copy))continue;
                 if(!createFileExclusive(copy.string(),*recovery,error)||
                    DocumentStore(copy.string()).original()!=*recovery){
-                    notice="另存失败，恢复资料仍保留";return;
+                    notice=tr("另存失败，恢复资料仍保留","Copy failed. Recovery data kept");return;
                 }
                 source.clearRecoveryIfMatches(*recovery);
                 libraryFolder=copy.parent_path();
                 openDocument(copy);
-                if(view==View::Editor)flashStatus("已打开 "+name+"，原稿保留");
+                if(view==View::Editor)flashStatus(tr("已打开 ","Opened ")+name+tr("，原稿保留",". Original kept"));
                 return;
             }
-            notice="恢复稿名称已用满";
-        }catch(const std::exception&){notice="无法读取或校验恢复稿";}
+            notice=tr("恢复稿名称已用满","No free recovery name");
+        }catch(const std::exception&){notice=tr("无法读取或校验恢复稿","Cannot verify draft");}
     }
     void pickAction(const std::string& key){
         notice.clear();
@@ -3018,7 +3090,7 @@ private:
                 if(all)picked.erase(p);else picked.insert(p);
             }
         }else if(key=="e"){
-            if(picked.empty())notice="请先勾选文稿或文件夹";
+            if(picked.empty())notice=tr("请先勾选文稿或文件夹","Select files or folders first");
             else{stageBatch(false,true);notice=batchMessage;}
         }else if(key=="Left"&&libraryFolder!=libraryRoot){
             libraryFolder=libraryFolder.parent_path();showLibrary();
@@ -3026,7 +3098,7 @@ private:
             const auto path=files[size_t(selected)];
             if(key=="Right"||(key=="Enter"&&path==libraryFolder.parent_path())){
                 if(safeFolder(path)&&folder(path)){libraryFolder=path;showLibrary();}
-                else notice="请先定位到文件夹";
+                else notice=tr("请先定位到文件夹","Select a folder");
             }else if(manageable()){
                 picking=true;
                 if(!picked.erase(path))picked.insert(path);
@@ -3035,6 +3107,7 @@ private:
         paint();
     }
     void panelEvent(const kw::KeyEvent& key){
+        if(view==View::Fonts&&key.key=="Tab"){showFonts(!alternateSlot);paint();return;}
         if(view==View::Library){
             const auto& k=key.key;
             if(k=="b"||k==" "||k=="Space"||(picking&&(k=="a"||k=="e"||k=="Enter"||k=="Escape"||k=="Right"||k=="Left"))){
@@ -3062,12 +3135,12 @@ private:
         if(view==View::Library&&key.key=="Tab"){
             if(key.repeat)return;
             managedFile=manageable()?files[size_t(selected)]:Path{};
-            labels={"章节顺序与合稿","最近打开","废纸篓","搜索文件名和正文"};
+            labels={tr("章节顺序与合稿","Arrange & merge chapters"),tr("最近打开","Recent"),tr("废纸篓","Trash"),tr("搜索文件名和正文","Search names and text")};
             if(!managedFile.empty()){
-                labels.push_back(folder(managedFile)?"删除文件夹…":"删除文件…");
-                labels.push_back("重命名  "+managedFile.filename().string());
+                labels.push_back(folder(managedFile)?tr("删除文件夹…","Delete folder…"):tr("删除文件…","Delete file…"));
+                labels.push_back(tr("重命名  ","Rename  ")+managedFile.filename().string());
             }
-            shelf=Shelf::Tools;shelfTitle="文稿管理";selected=0;view=View::Shelf;notice.clear();paint();return;
+            shelf=Shelf::Tools;shelfTitle=tr("文稿管理","Manage files");selected=0;view=View::Shelf;notice.clear();paint();return;
         }
         if(view==View::Recover&&key.key=="Escape"){showLibrary();paint();return;}
         if(view==View::TrashDocument){
@@ -3102,7 +3175,7 @@ private:
                 if(positionInput.empty()){view=View::Stats;}
                 else if(o.preferences.empty()||atomicFile(o.preferences+".goal",positionInput+"\n",error)){
                     dailyGoal=unsigned(std::stoi(positionInput));view=View::Stats;
-                }else notice="无法保存目标";
+                }else notice=tr("无法保存目标","Cannot save goal");
             }else if(key.key=="Backspace"){
                 if(!positionInput.empty())positionInput.pop_back();
             }else if(key.text.size()==1&&key.text[0]>='0'&&key.text[0]<='9'&&positionInput.size()<6){
@@ -3117,7 +3190,7 @@ private:
             if(key.key=="Enter"){
                 if(!positionInput.empty()&&std::stoi(positionInput)<=100){
                     o.percent=std::stoi(positionInput);view=View::Editor;preferences();paint();
-                }else{notice="请输入 0 到 100";paint();}
+                }else{notice=tr("请输入 0 到 100","Enter 0 to 100");paint();}
             }else if(key.key=="Backspace"){
                 if(!positionInput.empty())positionInput.pop_back();
                 paint();
@@ -3164,7 +3237,7 @@ private:
             if(key.key=="o"&&!key.repeat){
                 auto dest=libraryRoot/"收件箱";
                 if(safeFolder(dest)){libraryFolder=dest;showLibrary();}
-                else lastReceipt="尚未收到文稿";
+                else lastReceipt=tr("尚未收到文稿","No files received");
                 paint();return;
             }
             if(key.key=="i"&&!key.repeat){
@@ -3172,7 +3245,7 @@ private:
                 else lan.inbox=[this](const std::string& body){return receiveNote(body);};
                 paint();
             }
-            if(key.key=="Enter"){lan.stop();view=View::Editor;flashStatus("局域网互传已停止");paint();}
+            if(key.key=="Enter"){lan.stop();view=View::Editor;flashStatus(tr("局域网互传已停止","Sharing stopped"));paint();}
             return;
         }
         if(view==View::Read){
@@ -3192,11 +3265,11 @@ private:
             else if(key.key=="c"&&!key.repeat)copyRecovery();
             paint();return;
         }
-        const int length=view==View::Commands?int(menuItems().size()):(view==View::Rotation||view==View::Typography)?3:view==View::Outline?int(headings.size()):view==View::Fonts?int(fontChoices.size()):int(files.size());
+        const int length=view==View::Commands?int(menuItems().size()):(view==View::Rotation||view==View::Typography)?3:view==View::Outline?int(headings.size()):view==View::Schemes?int(schemes.size()+1):view==View::Fonts?int(fontChoices.size()):int(files.size());
         const int step=key.key=="Up"?-1:key.key=="Down"?1:
             key.key=="PageUp"?-visiblePanelRows():key.key=="PageDown"?visiblePanelRows():0;
         if(step){
-            const bool menu=view==View::Commands||view==View::Rotation||view==View::Typography||view==View::Fonts;
+            const bool menu=view==View::Commands||view==View::Rotation||view==View::Typography||view==View::Fonts||view==View::Schemes;
             if(menu&&length>0&&std::abs(step)==1&&(key.key=="Up"||key.key=="Down"))
                 selected=(selected+step+length)%length;
             else selected=std::clamp(selected+step,0,std::max(0,length-1));
@@ -3213,12 +3286,17 @@ private:
         }
         else if(view==View::Cards)insertCard(files[size_t(selected)]);
         else if(view==View::Outline){doc.setCaret(headings[size_t(selected)].offset);selection.reset();view=View::Editor;}
+        else if(view==View::Schemes){
+            if(selected==int(schemes.size()))english=true;
+            else if(selectInputScheme(schemes[size_t(selected)]))english=false;
+            preferences();view=View::Editor;
+        }
         else if(view==View::Fonts){
             const auto& path=fontChoices[size_t(selected)];
-            if(!display.setFont(path)){notice="字体打不开或缺少中文，请选择其他字体";paint();return;}
+            if(!(alternateSlot?display.setAlternate(path):display.setFont(path))){notice=tr("无法打开字体，请重新选择","Cannot open font. Choose another");paint();return;}
             if(!o.preferences.empty()){
                 std::string error;
-                if(!atomicFile(o.preferences+".font",path+"\n",error))status="字体选择无法保存";
+                if(!atomicFile(o.preferences+".font",o.font+"\n"+o.alternate+"\n",error))status=tr("字体选择无法保存","Cannot save font choice");
             }
             view=View::Editor;updateLayout();paint(true);return;
         }
@@ -3226,7 +3304,7 @@ private:
         else if(view==View::Rotation){
             const unsigned directions[]={0,1,3};
             if(!display.rotate(directions[selected])){
-                status="当前固件拒绝旋转";
+                status=tr("当前固件拒绝旋转","Rotation unavailable");
             }
             view=View::Editor;
             updateLayout();paint(true);return;
@@ -3239,14 +3317,11 @@ private:
                 case 3:distractionFree=!distractionFree;preferences();break;
                 case 4:typewriter=!typewriter;preferences();break;
                 case 5:o.focus=!o.focus;preferences();break;
-                case 6:{
+                case 6:
                     finishLiteral();
-                    if(english){if(selectInputScheme(InputScheme::Full))english=false;}
-                    else if(!screenMode()&&o.scheme==InputScheme::Natural)english=true;
-                    else selectInputScheme(nextInputScheme());
-                    preferences();
+                    view=View::Schemes;
+                    selected=english?int(schemes.size()):schemeIndex();
                     break;
-                }
                 case 7:save();break;
                 case 8:paint(true);return;
                 case 9:if(persistExit(false)){std::cerr<<"Exit: menu\n";quit=true;}break;
@@ -3259,15 +3334,14 @@ private:
                 case 16:
                     finishLiteral();
                     available=rime.restart(o.scheme);
-                    status=available?"输入引擎已连接":"输入引擎连接失败";
+                    status=available?tr("输入引擎已连接","Input connected"):tr("输入引擎连接失败","Input connection failed");
                     break;
                 case 17:showLibrary(true);break;
                 case 18:beginCard();break;
                 case 19:finishLiteral();showReading();break;
                 case 20:view=View::Typography;selected=o.typography;break;
                 case 21:
-                    view=View::Fonts;fontChoices=kindleFonts(o);selected=0;
-                    if(auto it=std::find(fontChoices.begin(),fontChoices.end(),o.font);it!=fontChoices.end())selected=int(it-fontChoices.begin());
+                    showFonts(false);
                     break;
                 case 22:showExport();break;
                 case 23:view=View::Position;positionInput.clear();break;
@@ -3283,7 +3357,7 @@ private:
                 case 33:bookmarks(true);break;
                 case 34:bookmarks(false);break;
                 case 28:showVersions();break;
-                case 29:if(preserveCurrent())flashStatus(snapshot(true)?"已保存重要版本":"版本保存失败");break;
+                case 29:if(preserveCurrent())flashStatus(snapshot(true)?tr("已保存重要版本","Version saved"):tr("版本保存失败","Version save failed"));break;
                 case 30:if(preserveCurrent()){checkpoint();libraryFolder=currentFile().parent_path();chapters(currentFile());}break;
                 case 31:if(preserveCurrent()){libraryFolder=currentFile().parent_path();beginNew();view=View::Split;}break;
                 case 37:case 38:{
@@ -3292,7 +3366,7 @@ private:
                     view=View::Commands;
                     std::string error;
                     if(!o.preferences.empty()&&!atomicFile(o.preferences+".display",
-                        std::to_string(o.refresh)+" "+std::to_string(o.fixed)+" 330\n",error))notice="显示设置无法保存";
+                        std::to_string(o.refresh)+" "+std::to_string(o.fixed)+" 330\n",error))notice=tr("显示设置无法保存","Cannot save display settings");
                     break;
                 }
                 case 25:case 26:case 27:
@@ -3307,32 +3381,32 @@ private:
         const bool moving=view==View::MoveDocument;
         const bool library=view==View::Library||cards||moving;
         const bool workspace=libraryWorkspace();
-        const bool list=library||view==View::Commands||view==View::Rotation||view==View::Outline||view==View::Typography||view==View::Fonts;
-        std::string title=view==View::Goal?"每日写作目标":view==View::Query?"搜索文稿":view==View::Rename?"重命名":view==View::Split?"新章节名称":view==View::TrashDocument?"移入废纸篓":moving?"移动到 "+libraryFolder.filename().string():cards?"素材卡片库":library?"文稿":view==View::Commands?"KWriter 菜单":
-                          view==View::Fonts?"字体":view==View::Typography?"排版样式":view==View::Rotation?"屏幕方向":view==View::NewFile?"新建文稿":view==View::CopyFile?"另存一份":
-                          view==View::NewCard?"新建素材卡片":view==View::NewFolder?"新建文件夹":
-                          view==View::Position?"打字机位置":view==View::Outline?"文稿大纲":view==View::Find?"查找文字":
-                          view==View::ReplaceQuery?"查找要替换的文字":view==View::ReplaceWith?"输入替换文字":"恢复未保存的草稿";
+        const bool list=library||view==View::Commands||view==View::Rotation||view==View::Outline||view==View::Typography||view==View::Fonts||view==View::Schemes;
+        std::string title=view==View::Goal?tr("每日写作目标","Daily goal"):view==View::Query?tr("搜索文稿","Search"):view==View::Rename?tr("重命名","Rename"):view==View::Split?tr("新章节名称","Chapter name"):view==View::TrashDocument?tr("移入废纸篓","Move to Trash"):moving?tr("移动到 ","Move to ")+libraryFolder.filename().string():cards?tr("素材卡片库","Cards"):library?tr("文稿","Files"):view==View::Commands?tr("KWriter 菜单","KWriter menu"):
+                          view==View::Schemes?commands()[6]:view==View::Fonts?tr("字体","Fonts"):view==View::Typography?tr("排版样式","Typography"):view==View::Rotation?tr("屏幕方向","Orientation"):view==View::NewFile?tr("新建文稿","New file"):view==View::CopyFile?tr("另存一份","Save as"):
+                          view==View::NewCard?tr("新建素材卡片","New card"):view==View::NewFolder?tr("新建文件夹","New folder"):
+                          view==View::Position?tr("打字机位置","Typing position"):view==View::Outline?tr("文稿大纲","Outline"):view==View::Find?tr("查找文字","Find"):
+                          view==View::ReplaceQuery?tr("查找要替换的文字","Find text"):view==View::ReplaceWith?tr("输入替换文字","Replace with"):tr("恢复未保存的草稿","Recover draft");
         if(view==View::Commands&&menuGroup)title=commands()[size_t(menuGroup+24)];
         if(view==View::Library&&libraryFolder!=libraryRoot)title=libraryFolder.filename().string();
         std::vector<std::string> rows;
         int highlight=-1;
         if(view==View::Goal){
-            rows={dailyGoal?"当前 "+std::to_string(dailyGoal)+" "+unit():"当前未设目标",
-                  positionInput.empty()?"输入字数，0 关闭":positionInput+" "+unit()};
+            rows={dailyGoal?tr("当前 ","Current ")+std::to_string(dailyGoal)+" "+unit():tr("当前未设目标","No goal"),
+                  positionInput.empty()?tr("输入字数，0 关闭","Enter count, 0 disables"):positionInput+" "+unit()};
         }else if(view==View::Shelf){
             title=shelfTitle;
             const int cap=shelfCapacity(),first=selected/cap*cap;
             for(int i=first;i<std::min(first+cap,int(labels.size()));++i)rows.push_back(labels[size_t(i)]);
-            if(rows.empty())rows.push_back("暂无记录");
+            if(rows.empty())rows.push_back(tr("暂无记录","No entries"));
             else highlight=selected-first;
         }else if(view==View::TrashDocument){
             if(!batchActions.empty()){
                 const auto dirs=std::count_if(batchActions.begin(),batchActions.end(),folder);
-                title=finalTrash?"再次确认删除":"核对删除清单";
-                rows.push_back(std::to_string(batchActions.size()-dirs)+" 篇文稿，"+std::to_string(dirs)+" 个文件夹");
-                if(dirs)rows.push_back("包含文件夹内全部内容");
-                if(finalTrash)rows.push_back(notice.empty()?"移入废纸篓后可恢复":notice);
+                title=finalTrash?tr("再次确认删除","Confirm deletion"):tr("核对删除清单","Review selection");
+                rows.push_back(std::to_string(batchActions.size()-dirs)+tr(" 篇文稿，"," files, ")+std::to_string(dirs)+tr(" 个文件夹"," folders"));
+                if(dirs)rows.push_back(tr("包含文件夹内全部内容","Includes all contents"));
+                if(finalTrash)rows.push_back(notice.empty()?tr("移入废纸篓后可恢复","Recoverable from Trash"):notice);
                 else{
                     const int cap=std::max(1,std::min(6,visiblePanelRows()-3));
                     const int first=selected/cap*cap;
@@ -3341,52 +3415,54 @@ private:
                         rows.push_back(std::to_string(i+1)+" "+batchActions[i].lexically_relative(libraryRoot).string());
                     }
                 }
-            }else rows={managedFile.filename().string(),folder(managedFile)?"整个文件夹将移入废纸篓":"可在文稿管理 → 废纸篓恢复"};
+            }else rows={managedFile.filename().string(),folder(managedFile)?tr("整个文件夹将移入废纸篓","Moves the whole folder to Trash"):tr("可在文稿管理 → 废纸篓恢复","Restore from Manage → Trash")};
         }else if(view==View::Position){
-            rows={"当前 "+std::to_string(o.percent)+"%","−     "+positionInput+"%     +"};
+            rows={tr("当前 ","Current ")+std::to_string(o.percent)+"%","−     "+positionInput+"%     +"};
         }else if(list){
-            const int count=library?int(files.size()):view==View::Commands?int(menuItems().size()):view==View::Outline?int(headings.size()):view==View::Fonts?int(fontChoices.size()):3;
+            const int count=library?int(files.size()):view==View::Commands?int(menuItems().size()):view==View::Outline?int(headings.size()):view==View::Schemes?int(schemes.size()+1):view==View::Fonts?int(fontChoices.size()):3;
             const int capacity=visiblePanelRows();
             const int first=(selected/capacity)*capacity;
-            const std::string profiles[]={"舒展 · 两字缩进","紧凑 · 无首行缩进","宽松 · 两字缩进"};
-            const std::string rotations[]={"竖屏","横屏向右","横屏向左"};
+            const std::string profiles[]={tr("舒展 · 两字缩进","Regular · indent"),tr("紧凑 · 无首行缩进","Compact · flush left"),tr("宽松 · 两字缩进","Loose · indent")};
+            const std::string rotations[]={tr("竖屏","Portrait"),tr("横屏向右","Landscape right"),tr("横屏向左","Landscape left")};
             for(int i=first;i<std::min(first+capacity,count);++i){
                 if(library){
                     const auto& path=files[size_t(i)];
                     std::error_code error;
-                    if(!cards&&path==libraryFolder.parent_path())rows.push_back("‹ 上一级");
+                    if(!cards&&path==libraryFolder.parent_path())rows.push_back(tr("‹ 上一级","‹ Parent"));
                     else if(!cards&&std::filesystem::is_directory(std::filesystem::symlink_status(path,error)))
                         rows.push_back(path.filename().string()+"  /");
                     else rows.push_back(path.filename().string());
                 }else if(view==View::Commands){
                     int action=menuItems()[size_t(i)];
                     std::string label=commands()[size_t(action)];
+                    if(action==6)label+=std::string(" · ")+inputLabel();
                     if(action==37)label+=std::string(" · ")+o.policyName();
-                    if(action==38)label+=o.fixed?" · 固定行与候选栏":" · 跟随光标";
+                    if(action==38)label+=o.fixed?tr(" · 固定行与候选栏"," · Fixed"):tr(" · 跟随光标"," · At cursor");
                     rows.push_back(label);
                 }
                 else if(view==View::Outline)rows.push_back(headings[size_t(i)].title);
                 else if(view==View::Typography)rows.push_back(profiles[i]);
-                else if(view==View::Fonts)rows.push_back(std::filesystem::path(fontChoices[size_t(i)]).filename().string());
+                else if(view==View::Schemes)rows.push_back(i==int(schemes.size())?tr("英文","English"):schemeName(schemes[size_t(i)]));
+                else if(view==View::Fonts)rows.push_back(fontChoices[size_t(i)].empty()?tr("系统默认","System default"):std::filesystem::path(fontChoices[size_t(i)]).filename().string());
                 else rows.push_back(rotations[i]);
             }
-            if(count==0)rows.push_back(moving?"无子文件夹":cards?"还没有素材卡片":library?"还没有文稿，按 Ctrl+N 新建":view==View::Fonts?"未找到可用字体":"此文稿没有 Markdown 标题");
+            if(count==0)rows.push_back(moving?tr("无子文件夹","No subfolders"):cards?tr("还没有素材卡片","No cards"):library?tr("还没有文稿，按 Ctrl+N 新建","Ctrl+N to create a file"):view==View::Fonts?tr("未找到可用字体","No fonts found"):tr("此文稿没有 Markdown 标题","No Markdown headings"));
             else{
                 highlight=selected-first;
                 if(library){
                     const int parent=workspace&&libraryFolder!=libraryRoot?1:0;
                     title+="   ";
                     if(selected>=parent)title+=std::to_string(selected+1-parent)+" / "+std::to_string(count-parent);
-                    else title+="共 "+std::to_string(count-parent)+" 项";
+                    else title+=tr("共 ","Total ")+std::to_string(count-parent)+tr(" 项"," items");
                 }
             }
         }else if(inputField()){
             rows={field.text()};
         }else rows={pendingPath.filename().string()};
-        const std::string help=view==View::Goal?"保存 Enter   取消 Esc":view==View::Query?"搜索 Enter   中英 Ctrl+空格":view==View::Shelf?(shelf==Shelf::Bookmarks?"跳转 Enter   删除 Delete   返回 Esc":shelf==Shelf::Revisions?"查看差异 Enter   返回 Esc":shelf==Shelf::Chapters?"排序 ← →   进度 P   并下章 M   合稿 E":shelf==Shelf::Trash?"恢复 Enter   返回 Esc":shelf==Shelf::Versions?"预览 Enter   返回 Esc":"选择 ↑↓   打开 Enter   返回 Esc"):view==View::TrashDocument?"Enter 移入废纸篓   Esc 取消":
-                               moving?"空格 移动到这里   Esc 取消":view==View::Position?"数字或 ↑↓   Enter 保存":naming()?(fieldEnglish?"Enter 保存   Ctrl+空格 中文":"Enter 保存   Ctrl+空格 英文"):
-                               inputField()?(view==View::ReplaceWith?"Enter 替换当前项   Ctrl+Enter 全部":"Enter 查找   Esc 返回"):view==View::Recover?"另存 C   恢复 Enter   返回 Esc":
-                               cards?"Enter 插入素材   Esc 返回":library?"管理 Tab   新建 Ctrl+N   文件夹 Ctrl+Shift+N":"↑↓ 选择   Enter 确认   Esc 返回";
+        const std::string help=view==View::Goal?tr("保存 Enter   取消 Esc","Enter Save   Esc Cancel"):view==View::Query?tr("搜索 Enter   中英 Ctrl+空格","Enter Search   Ctrl+Space IME"):view==View::Shelf?(shelf==Shelf::Bookmarks?tr("跳转 Enter   删除 Delete   返回 Esc","Enter Jump   Delete Remove   Esc Back"):shelf==Shelf::Revisions?tr("查看差异 Enter   返回 Esc","Enter Compare   Esc Back"):shelf==Shelf::Chapters?tr("排序 ← →   进度 P   并下章 M   合稿 E","← → Sort   P Progress   M Merge next   E Combine"):shelf==Shelf::Trash?tr("恢复 Enter   返回 Esc","Enter Restore   Esc Back"):shelf==Shelf::Versions?tr("预览 Enter   返回 Esc","Enter Preview   Esc Back"):tr("选择 ↑↓   打开 Enter   返回 Esc","↑↓ Select   Enter Open   Esc Back")):view==View::TrashDocument?tr("Enter 移入废纸篓   Esc 取消","Enter Trash   Esc Cancel"):
+                               moving?tr("空格 移动到这里   Esc 取消","Space Move here   Esc Cancel"):view==View::Position?tr("数字或 ↑↓   Enter 保存","Number or ↑↓   Enter Save"):naming()?(fieldEnglish?tr("Enter 保存   Ctrl+空格 中文","Enter Save   Ctrl+Space IME"):tr("Enter 保存   Ctrl+空格 英文","Enter Save   Ctrl+Space English")):
+                               inputField()?(view==View::ReplaceWith?tr("Enter 替换当前项   Ctrl+Enter 全部","Enter Replace   Ctrl+Enter All"):tr("Enter 查找   Esc 返回","Enter Find   Esc Back")):view==View::Recover?tr("另存 C   恢复 Enter   返回 Esc","C Copy   Enter Restore   Esc Back"):
+                               cards?tr("Enter 插入素材   Esc 返回","Enter Insert   Esc Back"):library?tr("管理 Tab   新建 Ctrl+N   文件夹 Ctrl+Shift+N","Tab Manage   Ctrl+N New   Ctrl+Shift+N Folder"):tr("↑↓ 选择   Enter 确认   Esc 返回","↑↓ Select   Enter OK   Esc Back");
         const int maxWidth=o.width-48;
         const auto textWidth=[&](const std::string& text){
             const auto lines=layoutText(text,maxWidth-32,measure()).rows;
@@ -3395,7 +3471,7 @@ private:
         int preferred=library?850:std::max(620,textWidth(help));
         if(view==View::Commands||view==View::Rotation||view==View::Typography)
             for(const auto& row:rows)preferred=std::max(preferred,textWidth(row));
-        const int w=(workspace||view==View::Shelf)?maxWidth:std::min(maxWidth,preferred);
+        const int w=(workspace||view==View::Shelf||inputField())?maxWidth:std::min(maxWidth,preferred);
         const int inner=w-24;
         const bool bulk=!batchActions.empty();
         const auto footer=layoutText(screenMode()&&!bulk&&notice.empty()?" ":bulk?" ":notice.empty()?help:notice,inner-8,measure()).rows;
@@ -3403,10 +3479,22 @@ private:
         auto batchButtons=[&](int top){
             const bool final=finalTrash&&!moving;
             const int half=inner/2;
-            const auto caption=moving?"移到这里 空格":final?"确认移入 Y":"继续 Enter";
-            frame.push_back({"batch-cancel","取消 Esc",{x+12+(final?half:0),top,half-4,rowh},68});
+            const auto caption=moving?tr("移到这里 空格","Space Move here"):final?tr("确认移入 Y","Y Confirm"):tr("继续 Enter","Enter Next");
+            frame.push_back({"batch-cancel",tr("取消 Esc","Esc Cancel"),{x+12+(final?half:0),top,half-4,rowh},68});
             frame.push_back({"batch-confirm",caption,{x+12+(final?0:half),top,half-4,rowh}});
         };
+        int fieldX=0,fieldRow=0;
+        if(inputField()){
+            const auto lines=layoutText(field.text(),inner-8,measure());
+            const int at=int(lines.caretRow(field.caret()));
+            const int space=expanded()?board.bottom:o.height-(screenMode()?lh()+14:0)-48;
+            const int capacity=std::max(1,std::min(5,(space-20)/rowh-1-int(footer.size())));
+            const int first=std::clamp(at-capacity/2,0,std::max(0,int(lines.rows.size())-capacity));
+            rows.clear();
+            for(int i=first;i<std::min(first+capacity,int(lines.rows.size()));++i)rows.push_back(lines.rows[i].text);
+            fieldRow=at-first;
+            fieldX=x+12+std::min(lines.caretX(field.caret()),inner-8);
+        }
         const int h=(int(rows.size()+footer.size())+1)*rowh+16;
         const int y=expanded()?std::max(2,(board.bottom-h)/2):workspace?24:inputField()?std::max(24,(o.height-h)/4):(o.height-h)/2;
         auto line=[&](std::string id,const std::string& text,int top,int fg=0,int bg=255){
@@ -3417,8 +3505,8 @@ private:
         if(workspace){
             const int navWidth=std::min(inner/3,4*o.interfacePx()+8);
             const bool actions=picking||manageable();
-            if(moving&&bulk)title="移动 "+std::to_string(batchActions.size())+" 项到 "+libraryFolder.filename().string();
-            if(picking)title="已选 "+std::to_string(picked.size())+" 项   "+title;
+            if(moving&&bulk)title=tr("移动 ","Move ")+std::to_string(batchActions.size())+tr(" 项到 "," items to ")+libraryFolder.filename().string();
+            if(picking)title=tr("已选 ","Selected ")+std::to_string(picked.size())+tr(" 项   "," items   ")+title;
             const int actionWidth=std::min(inner/6,3*o.interfacePx()+4);
             const int actionGap=14;
             int headerX=x+12;
@@ -3432,10 +3520,13 @@ private:
             frame.push_back({"window-title",header.text,{headerX,y+6,std::min(contentWidth,header.width+12),rowh},0,255,false,true});
             if(actions){
                 const int actionsX=headerX+contentWidth+actionGap;
-                frame.push_back({"library-move","移动",{actionsX,y+6,actionWidth,rowh},68});
-                frame.push_back({"library-trash","删除",{actionsX+actionWidth+actionGap,y+6,actionWidth,rowh},68});
+                frame.push_back({"library-move",tr("移动","Move"),{actionsX,y+6,actionWidth,rowh},68});
+                frame.push_back({"library-trash",tr("删除","Del"),{actionsX+actionWidth+actionGap,y+6,actionWidth,rowh},68});
             }
-            if(!picking&&!moving)frame.push_back({"library-stats","写作总览",{x+12+inner-navWidth,y+6,navWidth,rowh}});
+            if(!picking&&!moving)frame.push_back({"library-stats",tr("写作总览","Overview"),{x+12+inner-navWidth,y+6,navWidth,rowh}});
+        }else if(view==View::Fonts){
+            frame.push_back({"window-title",alternateSlot?tr("备选字体","Fallback"):tr("首选字体","Primary"),{x+12,y+6,inner/2,rowh}});
+            button(frame,"font-slot",alternateSlot?tr("首选 Tab","Primary Tab"):tr("备选 Tab","Fallback Tab"),{x+12+inner/2,y+6,inner/2,rowh},false);
         }else line("window-title",title,y+6);
         frame.push_back({"window-rule","",{x+12,y+rowh+5,inner,2},0,0,false});
         if(workspace){
@@ -3454,7 +3545,7 @@ private:
                 }else if(entry)details=&detailsFor(files[index]);
                 auto id=files.empty()?"library-empty":"window-row-"+std::to_string(i);
                 paintLibraryRow(frame,id,rows[i],{x+12,top,inner-openWidth,stride-8},details,int(i)==highlight);
-                if(openWidth)frame.push_back({id+"-open","进入 ›",{x+12+inner-openWidth,top,openWidth,stride-8},68});
+                if(openWidth)frame.push_back({id+"-open",tr("进入 ›","Open ›"),{x+12+inner-openWidth,top,openWidth,stride-8},68});
             }
             frame.push_back({"library-footer-rule","",{x+12,footerY-10,inner,1},128,128});
             if(!notice.empty())line("library-notice",notice,footerY-rowh-14,68);
@@ -3464,14 +3555,14 @@ private:
                 const std::array<const char*,5> ids=picking?
                     std::array<const char*,5>{"pick-cancel","pick-all","pick-open","library-sort","pick-send"}:
                     std::array<const char*,5>{"library-manage","library-new-file","library-new-folder","library-sort","library-pick"};
-                constexpr std::array<const char*,4> orderNames{"名称↑","最新","最早","名称↓"};
+                const std::array<const char*,4> orderNames{tr("名称↑","Name↑"),tr("最新","Newest"),tr("最早","Oldest"),tr("名称↓","Name↓")};
                 const std::array<std::string,5> captions=picking?
-                    std::array<std::string,5>{"取消 Esc","全选 A","进入 →","排序 S","传输 E"}:
-                    std::array<std::string,5>{"管理 Tab","新建 Ctrl+N","文件夹 Ctrl+Shift+N",
-                    std::string("排序 S ")+orderNames[libraryOrder],"多选 B"};
+                    std::array<std::string,5>{tr("取消 Esc","Esc Cancel"),tr("全选 A","All A"),tr("进入 →","Open →"),tr("排序 S","Sort S"),tr("传输 E","Share E")}:
+                    std::array<std::string,5>{tr("管理 Tab","Manage Tab"),tr("新建 Ctrl+N","New Ctrl+N"),tr("文件夹 Ctrl+Shift+N","Folder Ctrl+Shift+N"),
+                    std::string(tr("排序 S ","Sort S "))+orderNames[libraryOrder],tr("多选 B","Pick B")};
                 const std::array<const char*,5> compact=picking?
-                    std::array<const char*,5>{"取消","全选","进入","排序","传输"}:
-                    std::array<const char*,5>{"管理","新建","文件夹",orderNames[libraryOrder],"多选"};
+                    std::array<const char*,5>{tr("取消","Cancel"),tr("全选","All"),tr("进入","Open"),tr("排序","Sort"),tr("传输","Share")}:
+                    std::array<const char*,5>{tr("管理","Manage"),tr("新建","New"),tr("文件夹","Folder"),orderNames[libraryOrder],tr("多选","Pick")};
                 int left=x+12;
                 for(size_t i=0;i<ids.size();++i){
                     const auto caption=layoutText(captions[i],inner,measure()).rows.front();
@@ -3489,7 +3580,7 @@ private:
                      int(i)==highlight?255:0,int(i)==highlight?0:255);
             if(bulk)batchButtons(y+8+(int(rows.size())+1)*rowh);
             else for(size_t i=0;i<footer.size();++i)
-                frame.push_back({"window-footer",footer[i].text,{x+12,y+8+(int(rows.size()+i)+1)*rowh,inner,rowh}});
+                frame.push_back({"window-footer"+std::to_string(i),footer[i].text,{x+12,y+8+(int(rows.size()+i)+1)*rowh,inner,rowh}});
         }
         if(screenMode()&&!expanded()){
             const int bar=lh()+14;
@@ -3499,25 +3590,25 @@ private:
             if(view==View::Goal){
                 for(int n=0;n<10;++n)button(frame,"digit-"+std::to_string(n),std::to_string(n),
                     {n*o.width/10,o.height-2*bar,o.width/10,bar});
-                nav(0,3,"nav-back","取消");nav(1,3,"nav-backspace","退格");nav(2,3,"nav-confirm","保存");
+                nav(0,3,"nav-back",tr("取消","Cancel"));nav(1,3,"nav-backspace",tr("退格","Del"));nav(2,3,"nav-confirm",tr("保存","Save"));
             }else if(view==View::Recover){
-                nav(0,3,"nav-copy","另存副本");nav(1,3,"nav-confirm","恢复");nav(2,3,"nav-back","返回");
+                nav(0,3,"nav-copy",tr("另存副本","Copy"));nav(1,3,"nav-confirm",tr("恢复","Restore"));nav(2,3,"nav-back",tr("返回","Back"));
             }else if(inputField()){
-                nav(0,3,"nav-back","取消");nav(1,3,"expand","键盘");nav(2,3,"nav-confirm","确认");
+                nav(0,3,"nav-back",tr("取消","Cancel"));nav(1,3,"expand",tr("键盘","Keys"));nav(2,3,"nav-confirm",tr("确认","OK"));
             }else{
-                nav(0,4,"nav-back","返回");nav(1,4,"nav-prev","上页");nav(2,4,"nav-next","下页");
-                if(view==View::Library||view==View::Commands)nav(3,4,"nav-exit","保存退出");
-                else nav(3,4,"nav-confirm","确认");
+                nav(0,4,"nav-back",tr("返回","Back"));nav(1,4,"nav-prev",tr("上页","Prev"));nav(2,4,"nav-next",tr("下页","Next"));
+                if(view==View::Library||view==View::Commands)nav(3,4,"nav-exit",tr("保存退出","Save & quit"));
+                else nav(3,4,"nav-confirm",tr("确认","OK"));
             }
         }
         if(inputField()){
-            auto fieldLayout=layoutText(field.text(),inner-8,measure());
-            int caretX=x+12+std::min(fieldLayout.caretX(field.caret()),inner-8);
-            frame.push_back({"field-caret","",{caretX,y+8+rowh,2,rowh-6},0,0,false});
-            if(!screenMode()&&!raw.empty())paintCandidates(frame,caretX,y+8+rowh,24,o.height-24);
+            const int fieldY=y+8+(fieldRow+1)*rowh;
+            frame.push_back({"field-caret","",{fieldX,fieldY,2,rowh-6},0,0,false});
+            if(!screenMode()&&!raw.empty())paintCandidates(frame,fieldX,fieldY,24,o.height-24);
         }
     }
     std::string punctuation(const std::string& s)const{
+        if(o.scheme==InputScheme::Japanese&&s==",")return "、";
         if(s=="\""||s=="'"){
             const auto& target=inputField()?field:doc;
             const std::string_view before(target.text().data(),target.caret());
@@ -3554,7 +3645,7 @@ private:
         if(saved&&(!pending||writeRecovery())){exitResult=true;return true;}
         if(!forced){
             if(view==View::Commands||view==View::Library)view=View::Editor;
-            status="保存失败，请重试或在文稿工具中另存";
+            status=tr("保存失败，请重试或在文稿工具中另存","Save failed. Retry or save a copy");
             return false;
         }
         if(!saved&&!rescuedBody)rescuedBody=rescueFile("救援稿-",doc.text());
@@ -3567,7 +3658,7 @@ private:
     }
     bool save(){lastSave=Clock::now();
         PowerSpan timer(display.power.active()&&modified?&display.power.counters.saveUs:nullptr);
-        if(modified&&!store.save(doc.text())){saveBlocked=true;status="保存失败，另存 Ctrl+Shift+S";writeRecovery();return false;}
+        if(modified&&!store.save(doc.text())){saveBlocked=true;status=tr("保存失败，另存 Ctrl+Shift+S","Save failed. Ctrl+Shift+S for copy");writeRecovery();return false;}
         if(display.power.active()&&modified){
             ++display.power.counters.saves;
             display.power.counters.bytes+=doc.text().size();
@@ -3581,11 +3672,11 @@ private:
             snapshotDue=true;
             if(!state.opened)state.opened=std::time(nullptr);
             if(lastSave-lastSnapshot>=std::chrono::minutes(10)&&!snapshot(false)){
-                flashStatus("正文已保存，历史版本写入失败");lastSnapshot=lastSave;
+                flashStatus(tr("正文已保存，历史版本写入失败","Text saved. History failed"));lastSnapshot=lastSave;
             }
         }
         modified=false;saveBlocked=false;status.clear();
-        if(!history.save())flashStatus("写作统计保存失败");
+        if(!history.save())flashStatus(tr("写作统计保存失败","Could not save stats"));
         if(raw.empty()&&!documentTrashed){
             store.clearRecoveryIfMatches(recoveryBytes.value_or(doc.text()));
             recoveryBytes.reset();
@@ -3597,10 +3688,10 @@ private:
         if(!recoveryDirty&&!modified&&(raw.empty()||inputField()))return true;
         std::string bytes=doc.text();
         if(!inputField()&&bytes.size()+raw.size()>1024*1024&&!raw.empty()){
-            status="恢复稿过大，请重连键盘";return false;
+            status=tr("恢复稿过大，请重连键盘","Draft too big. Reconnect keyboard");return false;
         }
         if(!inputField()&&bytes.size()+raw.size()<=1024*1024)bytes.insert(doc.caret(),raw);
-        if(!store.recovery(bytes,recoveryBytes)){status="恢复稿写入失败，另存 Ctrl+Shift+S";return false;}
+        if(!store.recovery(bytes,recoveryBytes)){status=tr("恢复稿写入失败，另存 Ctrl+Shift+S","Draft failed. Ctrl+Shift+S for copy");return false;}
         recoveryBytes=std::move(bytes);recoveryDirty=false;return true;
     }
     int candidateHeight()const{return 2*bodyLh()+16;}
@@ -3616,15 +3707,16 @@ private:
         const int inset=o.compact()?10:24;
         const bool strip=touchPanel||(docked&&o.refresh);
         const int paneW=strip?w-20:std::min(w-2*inset,900);
-        const int arrow=touchPanel?std::max(w/12,lh()*2):0;
-        const int inner=paneW-20-(raw.empty()?0:2*arrow);
+        const int arrow=touchPanel?std::min(w/8,std::max(w/12,lh()*2)):0;
+        const int pageSlot=touchPanel?std::min(w/9,lh()*2):0;
+        const int inner=paneW-20-(raw.empty()?0:2*arrow+pageSlot);
         constexpr int maxChoices=5;
         if(!raw.empty())composition=radicalActive()?radicalPage(candidatePages.back(),maxChoices):available?rime.snapshot(candidatePages.back(),maxChoices):Composition{raw,raw,{},false};
         const int paneH=touchPanel?board.candidates.height:candidateHeight();
         const int x=docked?10:std::clamp(caretX-10,inset,w-paneW-inset);
         const int y=docked?bottom-paneH:std::clamp(caretY+rowh<=bottom-paneH?caretY+rowh:caretY-paneH-4,top,std::max(top,bottom-paneH));
         add("panel","",{x,y,paneW,paneH},0,255,!docked);
-        if(docked)add("dock-rule","",{x+10,y,paneW-20,2},0,144);
+        if(docked)add("dock-rule","",{x+10,y,paneW-20,2},0,touchPanel?0:144);
         const auto fit=[&](const std::string& text,int width){
             auto rows=layoutText(text,std::max(1,width),metrics).rows;
             if(rows.size()==1)return rows.front().text;
@@ -3645,28 +3737,28 @@ private:
         int used=0,visible=0;
         for(const auto& candidate:composition.candidates){
             auto label=std::to_string(visible+1)+". "+candidate;
-            if(radicalActive())label+=" "+readingHints.at(size_t(visible));
+            if(radicalActive()&&!japaneseActive())label+=" "+readingHints.at(size_t(visible));
             const auto measured=layoutText(label,inner,metrics).rows;
             const int width=measured.front().width;
             // Leave space for a longer first conversion on narrow screens.
-            const int minSlot=touchPanel?inner/maxChoices:strip?std::min(144,inner/maxChoices):o.compact()?inner/(maxChoices+1):inner/maxChoices;
+            const int minSlot=touchPanel?std::min(inner/maxChoices,3*lh()):strip?std::min(144,inner/maxChoices):o.compact()?inner/(maxChoices+1):inner/maxChoices;
             const int slot=std::max(width+16,minSlot);
             const int remaining=inner-used;
             if(visible&&(measured.size()>1||slot>remaining))break;
             if(visible==0&&measured.size()>1)label=fit(label,remaining-8);
             const int left=x+10+used;
             add("candidate"+std::to_string(visible),label,{left,choiceY,std::min(slot,remaining),rowh});
-            if(!visible)add(touchPanel?"decoration-first-choice":"first-choice","",{left,choiceY+rowh-3,std::min(width,remaining-4),2},0,96);
+            if(!visible)add(touchPanel?"decoration-first-choice":"first-choice","",{left,choiceY+rowh-3,std::min(width,remaining-4),2},0,touchPanel?0:96);
             used+=std::min(slot,remaining);
             ++visible;
         }
         composition.more=composition.more||visible<int(composition.candidates.size());
         composition.candidates.resize(size_t(visible));
-        if(!visible)add("empty",radicalActive()?(raw.size()==1?(learning()?"输入单字全拼，如 ni":"部件全拼，如 liyu"):"无匹配，回车输入原文"):"回车输入原文",{x+10,choiceY,inner,rowh});
+        if(!visible)add("empty",radicalActive()?(raw.size()==1?(learning()?tr("输入单字全拼，如 ni","Spell one character, e.g. ni"):tr("部件全拼，如 liyu","Spell parts, e.g. liyu")):tr("无匹配，回车输入原文","No match. Enter keeps spelling")):tr("回车输入原文","Enter keeps spelling"),{x+10,choiceY,inner,rowh});
         const auto number=std::to_string(candidatePages.size());
         const int nav=std::min(inner/5,std::max(25,o.fontPx+8));
         const int pageWidth=std::max(32,display.measure("0",!touchPanel)*4+12);
-        const int controls=x+10+inner-(touchPanel?0:2*nav)-pageWidth;
+        const int controls=x+10+inner-(touchPanel?0:2*nav+pageWidth);
         auto spelling=composition.preedit.empty()?raw:composition.preedit;
         const int budget=controls-x-18;
         if(radicalActive()||(available&&!isWubi(o.scheme))){
@@ -3686,17 +3778,18 @@ private:
             }
             if(start)spelling="…"+spelling.substr(start);
         }
-        if(rime.correcting())spelling="纠错 "+spelling;
-        add("pre",fit(spelling,budget),{x+10,y+4,controls-x-14,rowh},strip&&o.refresh==2?0:68);
+        if(rime.correcting())spelling=tr("纠错 ","Correct ")+spelling;
+        add("pre",fit(spelling,budget),{x+10,y+4,controls-x-14,rowh},touchPanel||(strip&&o.refresh==2)?0:68);
         auto centerText=[&](const char* id,const std::string& label,int left,int width){
             const int aligned=touchPanel?left:left+std::max(0,(width-layoutText(label,width,metrics).rows.front().width)/2);
             add(id,label,{aligned,y+4,left+width-aligned,rowh});
         };
         if(touchPanel){
             const int left=x+10+inner;
-            centerText("choice-page",number,controls,pageWidth);
-            if(candidatePages.size()>1)button(frame,"choice-prev","上页",{left,y+3,arrow,paneH-6});
-            if(composition.more)button(frame,"choice-next","下页",{left+arrow,y+3,arrow,paneH-6});
+            // The page indicator and arrows share a baseline and never move between pages.
+            button(frame,"choice-page",number,{left+arrow,y+3,pageSlot,paneH-6},false);
+            if(candidatePages.size()>1)button(frame,"choice-prev","<",{left,y+3,arrow,paneH-6},false);
+            if(composition.more)button(frame,"choice-next",">",{left+arrow+pageSlot,y+3,arrow,paneH-6},false);
             return;
         }
         if(candidatePages.size()>1)centerText("choice-prev","‹",controls,nav);
@@ -3706,24 +3799,16 @@ private:
     }
     bool helpOpen=false;
     int helpTopic=0;
-    static constexpr std::string_view helpNames[]={"写作","文稿","互传"};
-    static constexpr std::string_view helpTopics[]={
-        "打开文稿　Ctrl+O\n新建文稿　Ctrl+N\n保存退出　Ctrl+Q\n"
-        "\n中英切换　Ctrl+空格\n拆字　Shift+U 后输入部件全拼，如 liyu → 翊\n切换方案　Ctrl+Shift+空格\n人名间隔号 ·　Ctrl+.\n"
-        "\n查找　Ctrl+F\n书签　Ctrl+K\n写作统计　Ctrl+J",
-        "管理文件　文稿页按 Tab\n移动　M → 目标文件夹 → 空格\n"
-        "删除　Delete → Enter\n恢复　管理 → 废纸篓\n"
-        "\n保存失败　Ctrl+Shift+S 另存\n恢复草稿　提示页按 C 另存\n"
-        "\n分章与历史　菜单 → 文稿工具",
-        "打开互传　Ctrl+Shift+E\n两端连接同一 Wi-Fi\n"
-        "\n允许接收　I\n更新快照　U\n打开收件箱　O\n"
-        "\n回传稿对照　原稿按 Ctrl+D\n逐处合并　M → 空格选中 → V 预览\n保存合稿　R → Y"
-    };
     void showReading(bool preview=false,bool help=false){
         if(help&&!helpOpen)helpTopic=0;
         helpOpen=help;
         if(!preview)previewPath.clear();
         readingRows.clear();
+        static const char* helpTopics[]={
+        tr("打开文稿　Ctrl+O\n新建文稿　Ctrl+N\n保存退出　Ctrl+Q\n\n中英切换　Ctrl+空格\n拆字　Shift+U 后输入部件全拼，如 liyu → 翊\n切换方案　Ctrl+Shift+空格\n罗马音　1 平假名　2 片假名\n人名间隔号 ·　Ctrl+.\n\n查找　Ctrl+F\n书签　Ctrl+K\n写作统计　Ctrl+J","Open   Ctrl+O\nNew   Ctrl+N\nSave and quit   Ctrl+Q\n\nToggle IME   Ctrl+Space\nComponents   Shift+U then liyu\nNext scheme   Ctrl+Shift+Space\nRomaji   1 Hiragana, 2 Katakana\nMiddle dot   Ctrl+.\n\nFind   Ctrl+F\nBookmark   Ctrl+K\nStats   Ctrl+J"),
+        tr("管理文件　文稿页按 Tab\n移动　M → 目标文件夹 → 空格\n删除　Delete → Enter\n恢复　管理 → 废纸篓\n\n保存失败　Ctrl+Shift+S 另存\n恢复草稿　提示页按 C 另存\n\n分章与历史　菜单 → 文稿工具","Manage   Tab in Files\nMove   M → folder → Space\nDelete   Delete → Enter\nRestore   Manage → Trash\n\nSave a copy   Ctrl+Shift+S\nRecover as a copy   C\n\nChapters and history   Document tools"),
+        tr("打开互传　Ctrl+Shift+E\n两端连接同一 Wi-Fi\n\n允许接收　I\n更新快照　U\n打开收件箱　O\n\n回传稿对照　原稿按 Ctrl+D\n逐处合并　M → 空格选中 → V 预览\n保存合稿　R → Y","Open transfer   Ctrl+Shift+E\nUse the same Wi-Fi network\n\nEnable receiving   I\nUpdate snapshot   U\nInbox   O\n\nCompare   Ctrl+D in original\nMerge   M → Space to select → V to preview\nSave   R → Y")
+    };
         const std::string_view body=help?helpTopics[helpTopic]:std::string_view(preview?(showingDiff?diffBody:previewText):doc.text());
         const bool markdown=!preview&&!help&&std::filesystem::path(o.file).extension()==".md";
         char fence=0;
@@ -3818,9 +3903,10 @@ private:
         const int width=o.width-48,row=lh();
         const size_t page=size_t(readingPage),first=readingPages[page];
         const size_t end=page+1<readingPages.size()?readingPages[page+1]:readingRows.size();
-        std::string title=helpOpen?"使用帮助 · "+std::string(helpNames[helpTopic]):previewPath.empty()?"阅读预览":shelf==Shelf::Revisions?"M 逐处合并   R 整篇替换":"历史版本   R 恢复";
-        if(merging)title=mergePreview?"合稿预览   R 保存":"修改 "+std::to_string(editIndex+1)+"/"+std::to_string(edits.size())+"   空格切换";
-        if(confirmUpdate)title=merging?"合并 "+std::to_string(chosenCount())+" 处？Y 确认":"整篇替换？Y 确认";
+        static const char* helpNames[]={tr("写作","Writing"),tr("文稿","Files"),tr("互传","Transfer")};
+        std::string title=helpOpen?tr("使用帮助 · ","Help · ")+std::string(helpNames[helpTopic]):previewPath.empty()?tr("阅读预览","Reading"):shelf==Shelf::Revisions?tr("M 逐处合并   R 整篇替换","M Merge   R Replace all"):tr("历史版本   R 恢复","History   R Restore");
+        if(merging)title=mergePreview?tr("合稿预览   R 保存","Merge preview   R Save"):tr("修改 ","Change ")+std::to_string(editIndex+1)+"/"+std::to_string(edits.size())+tr("   空格切换","   Space Toggle");
+        if(confirmUpdate)title=merging?tr("合并 ","Merge ")+std::to_string(chosenCount())+tr(" 处？Y 确认"," changes? Y Confirm"):tr("整篇替换？Y 确认","Replace all? Y Confirm");
         Scene frame{
             {"read-title",title,{24,24,width,row},0,255,false},
             {"read-rule","",{24,24+row,width,1},0,0,false}
@@ -3869,13 +3955,13 @@ private:
             y+=lh()+(helpOpen?4:int(line.paragraphEnd)*7);
         }
         const auto pages=readingPages.size();
-        const auto help=helpOpen?"← → 换主题   ↑↓ 翻页   Esc 返回":std::to_string(readingPage+1)+" / "+std::to_string(pages)+(previewPath.empty()?"   ↑↓ 翻页   Esc 编辑":confirmUpdate?"   Esc 取消，保存前备份":merging?(mergePreview?"   Esc 继续选择":"  ← → 切换  V 预览  R 保存"):showingDiff?"   V 看全文   Esc 返回":"   V 看差异   Esc 返回");
+        const auto help=helpOpen?tr("← → 换主题   ↑↓ 翻页   Esc 返回","← → Topic   ↑↓ Page   Esc Back"):std::to_string(readingPage+1)+" / "+std::to_string(pages)+(previewPath.empty()?tr("   ↑↓ 翻页   Esc 编辑","   ↑↓ Page   Esc Edit"):confirmUpdate?tr("   Esc 取消，保存前备份","   Esc Cancel. Back up before saving"):merging?(mergePreview?tr("   Esc 继续选择","   Esc Resume selection"):tr("  ← → 切换  V 预览  R 保存","  ← → Change  V Preview  R Save")):showingDiff?tr("   V 看全文   Esc 返回","   V Full text   Esc Back"):tr("   V 看差异   Esc 返回","   V Diff   Esc Back"));
         frame.push_back({"read-footer",layoutText(help,width-8,measure()).rows.front().text,{24,o.height-24-row,width,row},0,255,false});
         display.queue(std::move(frame),clean);
     }
     std::string writingTime()const{
         const auto minutes=std::chrono::duration_cast<std::chrono::minutes>(focusTimer.elapsed(Clock::now())).count();
-        return std::to_string(minutes)+" 分钟";
+        return std::to_string(minutes)+tr(" 分钟"," min");
     }
     void paintStats(bool clean){
         const int margin=o.compact()?12:32,row=lh(),width=o.width-2*margin;
@@ -3893,23 +3979,23 @@ private:
         const auto today=history.at(writingDate(now)),total=history.total();
         const int back=std::min(width/3,3*o.interfacePx());
         const int titleWidth=5*o.interfacePx();
-        line("stats-title","写作总览",margin,margin,titleWidth);
+        line("stats-title",tr("写作总览","Overview"),margin,margin,titleWidth);
         int streak=0;
         const int skip=amount(today)?0:1;
         while(streak<40000&&amount(history.at(writingDate(now,-streak-skip))))++streak;
-        const auto goal=dailyGoal?"目标 G  "+std::to_string(dailyGoal)+" "+unit():"设目标 G";
+        const auto goal=dailyGoal?tr("目标 G  ","Goal G  ")+std::to_string(dailyGoal)+" "+unit():tr("设目标 G","Goal G");
         const int availableWidth=width-back-titleWidth;
-        const auto detail=streak?goal+"   连续 "+std::to_string(streak)+" 天":goal;
+        const auto detail=streak?goal+tr("   连续 ","   Streak ")+std::to_string(streak)+tr(" 天"," days"):goal;
         line("stats-goal",layoutText(detail,availableWidth-6,measure()).rows.size()==1?detail:goal,
              margin+titleWidth,margin,availableWidth,68);
-        line("stats-back","返回",o.width-margin-back,margin,back,68);
+        line("stats-back",tr("返回","Back"),o.width-margin-back,margin,back,68);
         fill("stats-rule",{margin,margin+row+5,width,1},136);
         const int summary=margin+row+16;
         const auto hours=std::to_string(total.seconds/3600);
         const auto minutes=std::to_string(total.seconds/60%60);
-        auto summaryText="今日  "+std::to_string(amount(today))+" "+unit()+"  ·  "+std::to_string(today.seconds/60)+" 分钟";
+        auto summaryText=tr("今日  ","Today  ")+std::to_string(amount(today))+" "+unit()+"  ·  "+std::to_string(today.seconds/60)+tr(" 分钟"," min");
         if(dailyGoal){
-            summaryText+=amount(today)>=dailyGoal?"   已达标":"   还差 "+std::to_string(dailyGoal-amount(today))+" "+unit();
+            summaryText+=amount(today)>=dailyGoal?tr("   已达标","   Goal met"):tr("   还差 ","   Left ")+std::to_string(dailyGoal-amount(today))+" "+unit();
             if(amount(today))fill("stats-progress",{margin,summary+row+3,std::max(1,int(width*std::min<uint64_t>(amount(today),dailyGoal)/dailyGoal)),3},68);
         }
         line("stats-today",summaryText,margin,summary,width,68);
@@ -3918,8 +4004,8 @@ private:
         const int chartY=powerY+row+6;
         const int tabWidth=2*o.interfacePx()+8;
         const int monthX=o.width-margin-tabWidth;
-        line("stats-week","本周",margin,chartY,tabWidth,chartMonthly?102:0);
-        line("stats-month","本月",monthX,chartY,tabWidth,chartMonthly?0:76);
+        line("stats-week",tr("本周","Week"),margin,chartY,tabWidth,chartMonthly?102:0);
+        line("stats-month",tr("本月","Month"),monthX,chartY,tabWidth,chartMonthly?0:76);
         const int powerX=margin;
         const int button=5*o.interfacePx()+16;
         line("stats-diag",display.power.label(),o.width-margin-button,powerY,button,68);
@@ -3928,7 +4014,7 @@ private:
         auto fittedPower=power;
         if(layoutText(power,powerWidth-6,measure()).rows.size()>1)fittedPower=battery.summary(true);
         if(layoutText(fittedPower,powerWidth-6,measure()).rows.size()>1)
-            fittedPower="本次 "+battery.headerPower();
+            fittedPower=tr("本次 ","Session ")+battery.headerPower();
         line("stats-power",fittedPower,powerX,powerY,powerWidth,68);
         fill("stats-period-tab",{chartMonthly?monthX:margin,chartY+row-2,2*o.interfacePx(),2},34);
         const auto month=WritingMonth::local(now);
@@ -3961,7 +4047,7 @@ private:
             peak=std::max(peak,amounts[size_t(i)]);
         }
 
-        const auto period=chartMonthly?std::to_string(displayedMonth.year)+" 年 "+std::to_string(displayedMonth.month)+" 月":"写作统计";
+        const auto period=chartMonthly?std::to_string(displayedMonth.year)+tr(" 年 "," / ")+std::to_string(displayedMonth.month)+tr(" 月"," "):tr("写作统计","Writing stats");
         const int center=o.width/2;
         const int heading=std::min(width/3,10*o.interfacePx()+16);
         const int monthNav=std::min(width/9,2*o.interfacePx()+14);
@@ -3979,18 +4065,18 @@ private:
             aligned("stats-month-next",">",headingX+heading,monthNav);
         const int side=headingX-monthNav-margin;
         const auto wordCount=std::to_string(amount(total))+" "+unit();
-        const auto timeCount=hours+" 小时 "+minutes+" 分钟";
-        const auto totalWordLabel="累计 "+wordCount;
+        const auto timeCount=hours+tr(" 小时 "," h ")+minutes+tr(" 分钟"," min");
+        const auto totalWordLabel=tr("累计 ","Total ")+wordCount;
         std::string totalTimeLabel=timeCount;
         if(layoutText(timeCount,side-6,measure()).rows.size()>1)
-            totalTimeLabel=hours+"小时"+minutes+"分钟";
+            totalTimeLabel=hours+tr("小时","h ")+minutes+tr("分钟","m");
         if(layoutText(totalTimeLabel,side-6,measure()).rows.size()>1){
             line("stats-total-time",timeCount,center,start+row,width/2,68);
         }else aligned("stats-total-time",totalTimeLabel,o.width-margin-side,side,true);
         line("stats-total-words",layoutText(totalWordLabel,side-6,measure()).rows.size()==1?totalWordLabel:wordCount,
              margin,start,side,68);
         const int controlsX=o.width-margin-2*nav;
-        if(!peak)line("stats-empty","暂无记录",margin,start+row,width/2,68);
+        if(!peak)line("stats-empty",tr("暂无记录","No entries"),margin,start+row,width/2,68);
         const int chartX=margin,chartWidth=width;
         fill("stats-baseline",{chartX,baseline,chartWidth,1},153);
         for(int i=0;i<days;++i){
@@ -4014,9 +4100,9 @@ private:
         const int heatGap=std::clamp(std::min(width/weeks,cellHeight)/6,1,3);
         const int headingWidth=width-2*nav;
         if(heatY+3*row+7*cellHeight+12<=footer){
-            line("stats-heat-title",std::to_string(year)+" 年热力图",margin,heatY,headingWidth);
-            if(chartYear>-100)line("stats-year-prev","上年",controlsX,heatY,nav,68);
-            if(chartYear<0)line("stats-year-next","下年",controlsX+nav,heatY,nav,68);
+            line("stats-heat-title",std::to_string(year)+tr(" 年热力图"," activity"),margin,heatY,headingWidth);
+            if(chartYear>-100)line("stats-year-prev",tr("上年","Prev"),controlsX,heatY,nav,68);
+            if(chartYear<0)line("stats-year-next",tr("下年","Next"),controlsX+nav,heatY,nav,68);
             const int gridY=heatY+2*row;
             auto columnX=[&](int column){return margin+column*(width+heatGap)/weeks;};
             std::array<std::uint64_t,366> heat{};
@@ -4027,7 +4113,7 @@ private:
                 const int week=(weekday+yearDay)/7;
                 if(m%2==1){
                     const auto id="stats-heat-month-"+std::to_string(m);
-                    line(id.c_str(),std::to_string(m)+" 月",columnX(week),heatY+row,
+                    line(id.c_str(),std::to_string(m)+tr(" 月"," "),columnX(week),heatY+row,
                         std::min(8*width/weeks,o.width-margin-columnX(week)),68);
                 }
                 for(int day=1;day<=cellMonth.days();++day){
@@ -4053,11 +4139,11 @@ private:
             const int legendY=gridY+7*cellHeight+8;
             const int label=std::min(2*o.interfacePx(),width/6);
             const int chip=std::min(19,width/weeks);
-            line("stats-heat-low","少",margin,legendY,label,68);
+            line("stats-heat-low",tr("少","Less"),margin,legendY,label,68);
             for(int i=0;i<5;++i)
                 fill("stats-legend-"+std::to_string(i),
                     {margin+label+i*(chip+4),legendY+(row-chip)/2,chip,chip},grayscale[i]);
-            line("stats-heat-high","多",margin+label+5*(chip+4),legendY,label,68);
+            line("stats-heat-high",tr("多","More"),margin+label+5*(chip+4),legendY,label,68);
         }
         display.queue(std::move(frame),clean);
     }
@@ -4072,20 +4158,24 @@ private:
     bool expanded()const{return screenMode()&&input.panelVisible&&(view==View::Editor||inputField());}
     void button(Scene& frame,const std::string& id,std::string label,Rect box,bool border=true){
         frame.push_back({id,"",box,0,255,border});
-        const auto fit=layoutText(label,std::max(1,box.width-4),measure()).rows.front();
+        auto fit=layoutText(label,std::max(1,box.width-4),measure()).rows.front();
+        if(fit.text!=label&&id=="nav-exit")fit=layoutText(tr("退出","Quit"),box.width-4,measure()).rows.front();
         int dx=std::max(2,(box.width-fit.width)/2);
         frame.push_back({"decoration-"+id,fit.text,{box.x+dx,box.y+std::max(1,(box.height-lh())/2),
                          box.width-dx-1,std::min(lh(),box.height-2)}});
     }
     std::string inputLabel()const{
-        if(directInput())return "英文";
-        switch(o.scheme){
-            case InputScheme::Sogou:return "搜狗双拼";
-            case InputScheme::Natural:return "自然码双拼";
-            case InputScheme::Flypy:return "小鹤双拼";
-            case InputScheme::Wubi86:return "五笔86";
-            case InputScheme::Wubi98:return "五笔98";
-            default:return "全拼";
+        return directInput()?tr("英文","English"):schemeName(o.scheme);
+    }
+    static const char* schemeName(InputScheme scheme){
+        switch(scheme){
+            case InputScheme::Sogou:return tr("搜狗双拼","Sogou");
+            case InputScheme::Natural:return tr("自然码双拼","Ziranma");
+            case InputScheme::Flypy:return tr("小鹤双拼","Flypy");
+            case InputScheme::Wubi86:return tr("五笔86","Wubi 86");
+            case InputScheme::Wubi98:return tr("五笔98","Wubi 98");
+            case InputScheme::Japanese:return tr("ローマ字","Romaji");
+            default:return tr("全拼","Pinyin");
         }
     }
     void paintBoard(Scene& frame){
@@ -4099,17 +4189,13 @@ private:
             const auto id="key-"+key.id;
             const auto b=key.box;
             const bool tool=b.y+b.height==o.height;
-            const bool function=key.id.size()>1;
-            const int gap=std::max(2,std::min(o.width,o.height)/200);
-            if(!tool){
-                frame.push_back({"bed-"+id,"",b,0,209});
-            }
-            Rect cap=tool?b:Rect{b.x+gap,b.y+gap,b.width-gap*2,b.height-gap*2};
-            button(frame,id,key.id==" "?inputLabel():key.label,cap,false);
-            auto& background=frame[frame.size()-2];
-            auto& label=frame.back();
-            background.bg=label.bg=tool?245:function?232:255;
-            label.bold=!function;
+            // A single hairline per shared edge. The touch box includes the margins.
+            const bool space=key.id==" ";
+            const bool japanese=!directInput()&&o.scheme==InputScheme::Japanese;
+            button(frame,id,space?inputLabel():japanese&&key.id=="Language"?tr("日","JP"):
+                   japanese&&key.id==","?"、":key.label,b,false);
+            frame.push_back({"decoration-top-"+id,"",{b.x,b.y,b.width,1},0,0});
+            if(!tool&&b.x)frame.push_back({"decoration-left-"+id,"",{b.x,b.y,1,b.height},0,0});
         }
     }
     void paint(bool clean=false,bool zooming=false,bool typing=false){
@@ -4134,7 +4220,7 @@ private:
             }
             if(board.bottom-board.top<2*bodyLh()){
                 input.panelVisible=false;
-                flashStatus("空间不足，请缩小字号");
+                flashStatus(tr("空间不足，请缩小字号","Reduce font size"));
             }
         }else if(!board.keys.empty())board={};
         display.keyboardY=expanded()?board.candidates.y+board.candidates.height:0;
@@ -4173,8 +4259,8 @@ private:
         const size_t first=size_t(initial-bodyOffsets.begin());
         Scene frame;auto add=[&](std::string id,std::string text,Rect box,int fg=0,int bg=255,bool border=false,bool bold=false,bool body=false){box=clamp(box,screen);if(!box.empty())frame.push_back({std::move(id),std::move(text),box,fg,bg,border,bold,body});};
         if(retrySave){
-            button(frame,"save-retry","保存失败 · 重试",{0,0,w/2,top});
-            button(frame,"save-copy","另存副本",{w/2,0,w-w/2,top});
+            button(frame,"save-retry",tr("保存失败 · 重试","Save failed · Retry"),{0,0,w/2,top});
+            button(frame,"save-copy",tr("另存副本","Copy"),{w/2,0,w-w/2,top});
         }else if(expanded()&&distractionFree&&(!status.empty()||!transientStatus.empty())){
             add("title",layoutText(status.empty()?transientStatus:status,w-2*pad,measure()).rows.front().text,{pad,0,w-2*pad,rowh});
         }else if(expanded()&&!distractionFree){
@@ -4190,8 +4276,8 @@ private:
                 add(id,value,{right,y,span,rowh},68);
                 right-=o.interfacePx()/2;
             };
-            metric("save-state",modified?"待保存":"已保存");
-            if(lan.active())metric("transfer",lan.inbox?"可收稿":"可取稿");
+            metric("save-state",modified?tr("待保存","Unsaved"):tr("已保存","Saved"));
+            if(lan.active())metric("transfer",lan.inbox?tr("可收稿","Receiving"):tr("可取稿","Sharing"));
             metric("battery",battery.headerPower());
             metric("count",std::to_string(amount(*counts))+" "+unit());
             metric("time",writingTime());
@@ -4277,21 +4363,21 @@ private:
         }
         int cx=firstBodyX+display.caretPosition(layout.rows[current],doc.caret());if(caretY>=0)add("caret","",{cx,caretY,2,o.fontPx+3},0,0);
         if(screenMode()&&view==View::Editor&&!expanded()){
-            button(frame,"expand","键盘",{w-5*rowh,h-rowh-14,5*rowh-12,rowh+10});
-            button(frame,"footer-menu","菜单",{12,h-rowh-14,5*rowh-12,rowh+10});
-            const auto summary=inputLabel()+(modified?" · 待保存":" · 已保存");
+            button(frame,"expand",tr("键盘","Keys"),{w-5*rowh,h-rowh-14,5*rowh-12,rowh+10});
+            button(frame,"footer-menu",tr("菜单","Menu"),{12,h-rowh-14,5*rowh-12,rowh+10});
+            const auto summary=inputLabel()+(modified?tr(" · 待保存"," · Unsaved"):tr(" · 已保存"," · Saved"));
             add("footer",layoutText(!status.empty()?status:transientStatus.empty()?summary:transientStatus,w-10*rowh,measure()).rows.front().text,
                     {5*rowh,h-rowh-8,w-10*rowh,rowh});
-        }else if(showFooter&&!expanded()){
+        }else if(showFooter&&!expanded()&&(!screenMode()||view==View::Editor)){
             add("bottomRule","",{pad,footerTop+5,w-48,1},0,136);
             const int y=h-pad-rowh;
-            const auto message=input.source==kw::InputSource::NoInput?"输入设备失联":!status.empty()?status:transientStatus;
+            const auto message=input.source==kw::InputSource::NoInput?tr("输入设备失联","Keyboard disconnected"):!status.empty()?status:transientStatus;
             if(!message.empty()){
                 add("footer",layoutText(message,w-56,measure()).rows.front().text,{pad,y,w-48,rowh});
             }else if(!distractionFree){
-                const std::string mode=english?"英文":o.scheme==InputScheme::Sogou?"搜狗双拼":
-                    o.scheme==InputScheme::Natural?"自然码双拼":o.scheme==InputScheme::Flypy?"小鹤双拼":o.scheme==InputScheme::Wubi86?"五笔86":o.scheme==InputScheme::Wubi98?"五笔98":"全拼";
-                const std::string state=mode+"  ·  "+(modified?"待保存":"已保存")+(lan.active()?(lan.inbox?"  ·  可收稿":"  ·  可取稿"):"");
+                const std::string mode=english?tr("英文","English"):o.scheme==InputScheme::Sogou?tr("搜狗双拼","Sogou"):
+                    o.scheme==InputScheme::Natural?tr("自然码双拼","Ziranma"):o.scheme==InputScheme::Flypy?tr("小鹤双拼","Flypy"):o.scheme==InputScheme::Wubi86?tr("五笔86","Wubi 86"):o.scheme==InputScheme::Wubi98?tr("五笔98","Wubi 98"):o.scheme==InputScheme::Japanese?tr("ローマ字","Romaji"):tr("全拼","Pinyin");
+                const std::string state=mode+"  ·  "+(modified?tr("待保存","Unsaved"):tr("已保存","Saved"))+(lan.active()?(lan.inbox?tr("  ·  可收稿","  ·  Receiving"):tr("  ·  可取稿","  ·  Sharing")):"");
                 const int footerWidth=w-2*pad;
                 const int gap=std::max(8,o.interfacePx()/2);
                 const int stateWidth=layoutText(state,footerWidth,measure()).rows.front().width+8;
@@ -4306,9 +4392,9 @@ private:
                     right-=gap;
                     return true;
                 };
-                if(o.compact()||!shortcut("footer-menu","菜单 Ctrl+P"))shortcut("footer-menu","菜单");
-                shortcut("footer-input",o.compact()?"输入法":"输入法 Ctrl+空格");
-                shortcut("footer-library",o.compact()?"文稿":"文稿 Ctrl+O");
+                if(o.compact()||!shortcut("footer-menu",tr("菜单 Ctrl+P","Menu Ctrl+P")))shortcut("footer-menu",tr("菜单","Menu"));
+                shortcut("footer-input",o.compact()?tr("输入法","IME"):tr("输入法 Ctrl+空格","IME Ctrl+Space"));
+                shortcut("footer-library",o.compact()?tr("文稿","Files"):tr("文稿 Ctrl+O","Files Ctrl+O"));
                 add("footer",layoutText(state,right-pad-8,measure()).rows.front().text,{pad,y,right-pad,rowh},68);
             }
         }

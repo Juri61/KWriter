@@ -26,6 +26,21 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     def tap(x,y):
         return f'Tap {x/600} {y/800}'
 
+    ui=root/'ui.svg'
+    ui_args=('--width','600','--height','800','--preview',str(ui),'--file',str(root/'ui.md'))
+    def ui_text():
+        return [e.text for e in ET.parse(ui).findall('s:text',ns)]
+    os.environ['KWRITER_LOCALE']='en_GB.UTF-8'
+    run(['Disconnect','TapTarget key-Menu'],*ui_args)
+    assert 'KWriter menu' in ui_text() and 'Save' in ui_text(),ui_text()
+    assert 'footer-' not in ui.read_text()
+    run(['Disconnect','TapTarget key-Menu','TapTarget window-row-6','TapTarget window-row-5',
+         'TapTarget window-row-6',*['TapTarget key-'+c for c in 'kyou'],'TapTarget candidate0'],*ui_args)
+    assert (root/'ui.md').read_text()=='きょう'
+    os.environ['KWRITER_LOCALE']='zh_CN'
+    run(['Ctrl+n',*('abcdefghij'*7)],*ui_args)
+    assert '新建文稿' in ui_text() and ''.join(ui_text()[1:]).startswith('abcdefghij'*7),ui_text()
+    del os.environ['KWRITER_LOCALE']
     touch_file = root/'触摸.md'
     chinese = [tap(x,y) for x,y in [(420,666),(450,546),(330,606),(30,606),(510,546)]]
     compact = ('--width','600','--height','800','--file',str(touch_file))
@@ -285,8 +300,12 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert ime_doc.read_text().endswith('王五笔毛'),ime_doc.read_text()
     run([*'wqvb','Space','Ctrl+s'],*ime_flags)
     assert ime_doc.read_text().endswith('五笔毛你好')
+    run(['Ctrl+Shift+Space', *'konnichiha', 'Space', 'Ctrl+s'], *ime_flags)
+    assert ime_doc.read_text().endswith('五笔毛你好こんにちは'),ime_doc.read_text()
+    run(['Disconnect', *['TapTarget key-'+c for c in 'gakkou'], 'TapTarget candidate1'], *ime_flags)
+    assert ime_doc.read_text().endswith('こんにちはガッコウ'),ime_doc.read_text()
     run(['Ctrl+Shift+Space', *'nihao', 'Space', 'Ctrl+s'], *ime_flags)
-    assert ime_doc.read_text().endswith('你好中国仰泳你好7王五笔毛你好你好')
+    assert ime_doc.read_text().endswith('ガッコウ你好')
 
     old, new = labels(before), labels(preview)
     assert '84%' in new and '0 分钟' in new
@@ -670,6 +689,12 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     supplied.touch()  # The headless build simulates successful font loading.
     run(['Ctrl+p', *(['Down']*6), 'Enter', *(['Down']*9), 'Enter', 'Enter'], '--root', str(root),'--preferences',str(prefs),*flags)
     assert Path(str(prefs)+'.font').read_text().strip()==str(supplied)
+    backup=root/'fallback.ttf'
+    backup.touch()
+    font_menu=['Ctrl+p', *(['Down']*6), 'Enter', *(['Down']*9), 'Enter']
+    run([*font_menu,'Tab','Up','Enter'],'--root',str(root),'--preferences',str(prefs),*flags)
+    assert Path(str(prefs)+'.font').read_text().splitlines()==[str(supplied),str(backup)]
+
 
     run(['Ctrl+p', *(['Down']*6), 'Enter', *(['Down']*3), 'Enter', '3', '7', 'Enter'], '--preferences', str(prefs), *flags)
     assert prefs.read_text().split()[1]=='37'

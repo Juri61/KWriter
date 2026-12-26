@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'native/standalone'
 BUILD = ROOT / '.build'
 DIST = ROOT / 'dist'
-VERSION = 'KWriter-Native-0.4.0-internal2'
+VERSION = 'KWriter-Native-0.4.0-internal3'
 APP_FILES = ['screen_keyboard.cpp', 'app.cpp', 'core.cpp', 'scene.cpp', 'document_store.cpp', 'input_evdev.cpp', 'touch_evdev.cpp', 'rime_client.cpp', 'lan_export.cpp', 'writing_history.cpp', 'third_party/qrcodegen/qrcodegen.cpp']
 COMPILED = ('default.yaml', 'kwriter.table.bin', 'kwriter.reverse.bin',
             'kwriter_full.prism.bin', 'kwriter_sogou.prism.bin', 'kwriter_flypy.prism.bin', 'kwriter_natural.prism.bin',
@@ -210,9 +210,9 @@ def main():
         source[path] = ROOT / path
     install['START-HERE.zh-CN.md'] = ROOT / 'docs/START-HERE.zh-CN.md'
     install = {key:p for key,p in install.items() if not (p.parent == shared and (p.suffix == '.yaml' or p.name == 'source-manifest.json'))}
-    files = [archive('KWriter-0.4.0-internal2-Kindle.zip', install)]
+    files = [archive('KWriter-0.4.0-internal3-Kindle.zip', install)]
     if not options.install_only:
-        files.append(archive('KWriter-0.4.0-internal2-Desktop.zip',desktop))
+        files.append(archive('KWriter-0.4.0-internal3-Desktop.zip',desktop))
         files.append(archive(VERSION + '-source.zip', source))
     (DIST / (VERSION + '-SHA256SUMS.txt')).write_text(''.join(
         hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.name + '\n' for path in files))

@@ -1,3 +1,4 @@
+#include "locale_ui.hpp"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "document_store.hpp"
 #include "core.hpp"
@@ -73,9 +74,9 @@ int renameExclusive(const std::string& from,const std::string& to){
 }
 bool moveFolder(const std::string& from,const std::string& to,std::string& error){
     struct stat info{};
-    if(lstat(from.c_str(),&info)<0||!S_ISDIR(info.st_mode)){error="原文件夹不可用";return false;}
+    if(lstat(from.c_str(),&info)<0||!S_ISDIR(info.st_mode)){error=kwriter::tr("原文件夹不可用","Source folder unavailable");return false;}
     if(renameExclusive(from,to)==0)return true;
-    error=errno==EEXIST||errno==ENOTEMPTY?"目标已有同名项目":"无法移动文件夹";
+    error=errno==EEXIST||errno==ENOTEMPTY?kwriter::tr("目标已有同名项目","Name already in use"):kwriter::tr("无法移动文件夹","Cannot move folder");
     return false;
 }
 bool moveDocument(const std::string& from,const std::string& to,std::string& error){
@@ -88,23 +89,23 @@ bool moveDocument(const std::string& from,const std::string& to,std::string& err
     bool present[4]={};
     struct stat info{};
     for(int i=0;i<4;++i){
-        if(lstat(paths[i].second.c_str(),&info)==0){error="目标已有同名文稿或恢复文件";return false;}
-        if(errno!=ENOENT){error="无法访问目标文件夹";return false;}
+        if(lstat(paths[i].second.c_str(),&info)==0){error=kwriter::tr("目标已有同名文稿或恢复文件","File or recovery data already exists");return false;}
+        if(errno!=ENOENT){error=kwriter::tr("无法访问目标文件夹","Destination unavailable");return false;}
         const int result=lstat(paths[i].first.c_str(),&info);
         if(result==0&&S_ISREG(info.st_mode))present[i]=true;
-        else if(i==3||result==0||errno!=ENOENT){error="无法读取原文稿或恢复文件";return false;}
+        else if(i==3||result==0||errno!=ENOENT){error=kwriter::tr("无法读取原文稿或恢复文件","Cannot read source or recovery data");return false;}
     }
     for(int i=0;i<4;++i){
         if(!present[i]||renameExclusive(paths[i].first,paths[i].second)==0)continue;
         const int cause=errno;
-        error=cause==EEXIST?"目标已有同名文稿或恢复文件":"无法移动到目标文件夹";
+        error=cause==EEXIST?kwriter::tr("目标已有同名文稿或恢复文件","File or recovery data already exists"):kwriter::tr("无法移动到目标文件夹","Cannot move to destination");
         std::fprintf(stderr,"Document move failed (%d): %s\n",cause,std::strerror(cause));
         while(i>0){
             --i;
             if(present[i]&&renameExclusive(paths[i].second,paths[i].first)<0){
                 const int rollbackCause=errno;
                 std::fprintf(stderr,"Document move rollback failed (%d): %s\n",rollbackCause,std::strerror(rollbackCause));
-                error="移动未完成，部分恢复文件留在目标目录";
+                error=kwriter::tr("移动未完成，部分恢复文件留在目标目录","Move incomplete. Check recovery data in destination");
             }
         }
         return false;

@@ -22,6 +22,7 @@ void kw_fbink_close(kw_fbink *ctx);
 int kw_fbink_add_fallback_font(kw_fbink *ctx, const char *font_path);
 void kw_fbink_use_body_font(kw_fbink *ctx, int body);
 int kw_fbink_set_font(kw_fbink *ctx, const char *path);
+int kw_fbink_set_alternate(kw_fbink *ctx, const char *path);
 void kw_fbink_set_interface_size(kw_fbink *ctx, unsigned px);
 int kw_fbink_set_font_size(kw_fbink *ctx, unsigned px);
 int kw_fbink_rotate(kw_fbink *ctx, unsigned canonical);

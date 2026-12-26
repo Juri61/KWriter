@@ -2,11 +2,11 @@
     std::string diffBody;
     bool showingDiff=false,confirmUpdate=false;
     static std::string dateStamp(long long when){
-        if(when<=0)return "时间未知";
+        if(when<=0)return kwriter::tr("时间未知","Unknown time");
         std::time_t stamp=when;
         auto local=std::localtime(&stamp);
         char date[32];
-        return local&&std::strftime(date,sizeof date,"%Y-%m-%d %H:%M",local)?date:"时间未知";
+        return local&&std::strftime(date,sizeof date,"%Y-%m-%d %H:%M",local)?date:kwriter::tr("时间未知","Unknown time");
     }
     static long long modifiedAt(const Path& path){
         struct stat st{};
@@ -20,9 +20,9 @@
         checkpoint();
         entries.clear();labels.clear();notice.clear();selected=0;
         shelf=Shelf::Revisions;view=View::Shelf;
-        shelfTitle="回传稿 · "+currentFile().filename().string();
+        shelfTitle=kwriter::tr("回传稿 · ","Revisions · ")+currentFile().filename().string();
         const auto dir=libraryRoot/"收件箱";
-        if(!safeFolder(dir)||state.id.empty()){notice="请先从电脑发回这篇文稿";return;}
+        if(!safeFolder(dir)||state.id.empty()){notice=kwriter::tr("请先从电脑发回这篇文稿","Send this file from the computer first");return;}
         std::error_code ec;
         std::vector<std::pair<long long,Path>> list;
         for(std::filesystem::directory_iterator it(dir,ec),end;!ec&&it!=end;it.increment(ec)){
@@ -34,11 +34,11 @@
         std::sort(list.rbegin(),list.rend());
         for(const auto& pair:list){
             const auto item=loadState(pair.second);
-            const auto status=item.base==state.digest?"可对照":"原稿已改";
+            const auto status=item.base==state.digest?kwriter::tr("可对照","Compare"):kwriter::tr("原稿已改","Original changed");
             labels.push_back(std::string(status)+"  "+pair.second.filename().string()+"  "+dateStamp(pair.first));
             entries.push_back(pair.second);
         }
-        if(entries.empty())notice="没有关联回传稿，普通副本请查看收件箱";
+        if(entries.empty())notice=kwriter::tr("没有关联回传稿，普通副本请查看收件箱","No linked revisions. Check Inbox for copies");
     }
     struct Change {
         size_t start,end,otherStart,otherEnd;
@@ -93,15 +93,15 @@
     }
     static std::string describeChange(const Change& edit,std::string_view a,std::string_view b,bool brief){
         auto excerpt=[brief](std::string_view part){
-            if(part.empty())return std::string("（无）");
-            if(part=="\n")return std::string("（空行）");
+            if(part.empty())return std::string(kwriter::tr("（无）","(none)"));
+            if(part=="\n")return std::string(kwriter::tr("（空行）","(blank line)"));
             if(brief&&part.size()>4096){
                 size_t n=4096;
                 while((static_cast<unsigned char>(part[n])&0xc0)==0x80)--n;
-                return std::string(part.substr(0,n))+"… 已截取";
+                return std::string(part.substr(0,n))+kwriter::tr("… 已截取","… truncated");
             }
             if(part.back()=='\n')part.remove_suffix(1);
-            else return std::string(part)+"（末尾无换行）";
+            else return std::string(part)+kwriter::tr("（末尾无换行）"," (no final newline)");
             return std::string(part);
         };
         return "− "+excerpt(a.substr(edit.start,edit.end-edit.start))+
@@ -109,13 +109,13 @@
     }
     static std::string changes(std::string_view a,std::string_view b){
         auto ranges=alignLines(a,b);
-        if(ranges.empty())return "两份正文完全相同";
-        std::string out="− 当前稿   + 对照稿\n";
+        if(ranges.empty())return kwriter::tr("两份正文完全相同","Texts are identical");
+        std::string out=kwriter::tr("− 当前稿   + 对照稿\n","− Current   + Revision\n");
         size_t cursor=0,line=1;
         for(const auto& edit:ranges){
-            if(out.size()>24576){out+="\n其余差异已省略，按 V 查看全文";break;}
+            if(out.size()>24576){out+=kwriter::tr("\n其余差异已省略，按 V 查看全文","\nMore changes hidden. V for full text");break;}
             line+=std::count(a.begin()+cursor,a.begin()+edit.start,'\n');cursor=edit.start;
-            out+="\n本机第 "+std::to_string(line)+" 行\n"+describeChange(edit,a,b,true);
+            out+=kwriter::tr("\n本机第 ","\nLine ")+std::to_string(line)+kwriter::tr(" 行\n"," \n")+describeChange(edit,a,b,true);
         }
         return out;
     }
@@ -137,12 +137,12 @@
         const auto& edit=edits[editIndex];
         if(mergePreview){
             if(assemble())diffBody=mergedBody;
-            else{mergePreview=false;diffBody="合稿超过 1 MiB，请减少选择";}
+            else{mergePreview=false;diffBody=kwriter::tr("合稿超过 1 MiB，请减少选择","Over 1 MiB. Select fewer changes");}
         }else{
             const auto& local=doc.text();
             const auto line=1+std::count(local.begin(),local.begin()+edit.start,'\n');
-            diffBody="本机第 "+std::to_string(line)+" 行   已选 "+std::to_string(chosenCount())+" 处\n"+
-                (edit.take?"采用回传稿（+）":"保留本机（−）")+"\n\n"+
+            diffBody=kwriter::tr("本机第 ","Line ")+std::to_string(line)+kwriter::tr(" 行   已选 ","   Selected ")+std::to_string(chosenCount())+kwriter::tr(" 处\n"," changes\n")+
+                (edit.take?kwriter::tr("采用回传稿（+）","Take revision (+)"):kwriter::tr("保留本机（−）","Keep current (−)"))+"\n\n"+
                 describeChange(edit,local,previewText,false);
         }
         showingDiff=true;showReading(true);
@@ -162,7 +162,7 @@
             edits[editIndex].take=!edits[editIndex].take;renderMerge();
         }else if(key=="r"&&!e.repeat){
             if(!chosenCount()||!assemble()){
-                mergePreview=false;diffBody=chosenCount()?"合稿超过 1 MiB，请减少选择":"未选修改，按空格采用当前一处";
+                mergePreview=false;diffBody=chosenCount()?kwriter::tr("合稿超过 1 MiB，请减少选择","Over 1 MiB. Select fewer changes"):kwriter::tr("未选修改，按空格采用当前一处","Space to accept this change");
                 showReading(true);
             }else{
                 mergePreview=true;renderMerge();confirmUpdate=true;
@@ -173,19 +173,19 @@
     void compareRevision(const Path& file){
         const auto item=loadState(file);
         if(!regular(file)||!safeFolder(file.parent_path())||item.source.empty()||item.source!=state.id){
-            notice="关联已变化，请重新打开";return;
+            notice=kwriter::tr("关联已变化，请重新打开","Link changed. Reopen");return;
         }
         try{
             DocumentStore incoming(file.string());
-            if(incoming.pendingRecovery()){notice="回传稿有待恢复内容，请先处理";return;}
+            if(incoming.pendingRecovery()){notice=kwriter::tr("回传稿有待恢复内容，请先处理","Recover the incoming draft first");return;}
             previewText=incoming.original();
-            if(previewText==doc.text()){notice="两份正文完全相同，无需更新";return;}
+            if(previewText==doc.text()){notice=kwriter::tr("两份正文完全相同，无需更新","Already identical");return;}
             previewPath=file;
-            diffBody="原稿 "+currentFile().filename().string()+"\n"+std::string(item.base==fingerprint(doc.text())?"取稿后本机未改":"注意：取稿后本机也有改动")+
-                "\n本机 "+dateStamp(modifiedAt(currentFile()))+"\n电脑 "+dateStamp(item.sent)+
+            diffBody=kwriter::tr("原稿 ","Original ")+currentFile().filename().string()+"\n"+std::string(item.base==fingerprint(doc.text())?kwriter::tr("取稿后本机未改","Original unchanged"):kwriter::tr("注意：取稿后本机也有改动","Local edits since transfer"))+
+                kwriter::tr("\n本机 ","\nKindle ")+dateStamp(modifiedAt(currentFile()))+kwriter::tr("\n电脑 ","\nComputer ")+dateStamp(item.sent)+
                 "\n"+file.filename().string()+"\n"+changes(doc.text(),previewText);
             merging=false;showingDiff=true;confirmUpdate=false;showReading(true);
-        }catch(const std::exception&){notice="回传稿不可读";}
+        }catch(const std::exception&){notice=kwriter::tr("回传稿不可读","Cannot read revision");}
     }
     void reviewKey(const kw::KeyEvent& e){
         const auto& key=e.key;
@@ -202,7 +202,7 @@
                     }
                     if(merging)previewText=std::move(mergedBody);
                     restorePreview();
-                }catch(const std::exception&){view=View::Shelf;notice="回传稿已变化，请重新对照";}
+                }catch(const std::exception&){view=View::Shelf;notice=kwriter::tr("回传稿已变化，请重新对照","Revision changed. Compare again");}
                 merging=false;edits.clear();previewPath.clear();paint();
             }
             return;
@@ -258,24 +258,24 @@
     }
     void bookmarks(bool add){
         if(!preserveCurrent())return;
-        if(!remember()){flashStatus("请先保存文稿");return;}
+        if(!remember()){flashStatus(kwriter::tr("请先保存文稿","Save first"));return;}
         loadMarks();
         if(add){
-            if(doc.text().empty()||marks.size()>=128){flashStatus("正文为空或书签已满");return;}
+            if(doc.text().empty()||marks.size()>=128){flashStatus(kwriter::tr("正文为空或书签已满","Empty text or bookmarks full"));return;}
             const auto pos=doc.caret();
-            for(const auto& mark:marks)if(locate(mark)==pos){flashStatus("此处已有书签");return;}
+            for(const auto& mark:marks)if(locate(mark)==pos){flashStatus(kwriter::tr("此处已有书签","Already bookmarked"));return;}
             size_t start=pos>24?pos-24:0,end=std::min(doc.text().size(),pos+72);
             auto middle=[&](size_t i){return i<doc.text().size()&&(static_cast<unsigned char>(doc.text()[i])&0xc0)==0x80;};
             while(middle(start))++start;
             while(middle(end))--end;
             marks.push_back({pos,doc.text().substr(start,end-start),pos-start});
-            flashStatus(saveMarks()?"已加书签":"书签保存失败");return;
+            flashStatus(saveMarks()?kwriter::tr("已加书签","Bookmark added"):kwriter::tr("书签保存失败","Cannot save bookmark"));return;
         }
         shelf=Shelf::Bookmarks;view=View::Shelf;selected=0;notice.clear();
-        shelfTitle="文稿书签";labels.clear();
+        shelfTitle=kwriter::tr("文稿书签","Bookmarks");labels.clear();
         for(const auto& mark:marks){
             auto label=mark.context;
             for(auto& c:label)if(c=='\n'||c=='\r'||c=='\t')c=' ';
-            labels.push_back((locate(mark)==doc.text().npos?"约  ":"")+label);
+            labels.push_back((locate(mark)==doc.text().npos?kwriter::tr("约  ","Near  "):"")+label);
         }
     }

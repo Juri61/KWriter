@@ -136,7 +136,7 @@
     void checkpoint(){
         if(documentTrashed||modified)return;
         if(snapshotDue){
-            if(!snapshot(false))flashStatus("正文已保存，未能创建历史版本");
+            if(!snapshot(false))flashStatus(kwriter::tr("正文已保存，未能创建历史版本","Text saved. History unavailable"));
         }else if(state.opened)remember();
     }
 #include "review.inc"
@@ -145,19 +145,19 @@
         checkpoint();
         entries=versions();labels.clear();
         for(const auto& file:entries)labels.push_back(file.stem().string());
-        shelfTitle="历史版本";shelf=Shelf::Versions;selected=0;view=View::Shelf;notice.clear();
+        shelfTitle=kwriter::tr("历史版本","History");shelf=Shelf::Versions;selected=0;view=View::Shelf;notice.clear();
     }
     void restorePreview(){
-        if(!snapshot(true)){flashStatus("备份失败，已取消恢复");view=View::Editor;return;}
-        if(!store.save(previewText)){flashStatus("恢复失败，原稿已保留");view=View::Editor;return;}
+        if(!snapshot(true)){flashStatus(kwriter::tr("备份失败，已取消恢复","Backup failed. Restore canceled"));view=View::Editor;return;}
+        if(!store.save(previewText)){flashStatus(kwriter::tr("恢复失败，原稿已保留","Restore failed. Original kept"));view=View::Editor;return;}
         doc.setText(previewText);doc.setCaret(doc.text().size());selection.reset();counts.reset();
         savedCounts=countWriting(doc.text());rememberedPage=scrollOrigin=0;
-        snapshotDue=true;updateLayout();view=View::Editor;flashStatus("已恢复，原稿留在重要版本中");
+        snapshotDue=true;updateLayout();view=View::Editor;flashStatus(kwriter::tr("已恢复，原稿留在重要版本中","Restored. Original saved as a version"));
     }
     void browse(Shelf kind,const std::string& query={}){
         entries.clear();labels.clear();selected=0;shelf=kind;view=View::Shelf;notice.clear();
         const bool trash=kind==Shelf::Trash,recent=kind==Shelf::Recent;
-        shelfTitle=trash?"废纸篓":recent?"最近打开":"搜索结果";
+        shelfTitle=trash?kwriter::tr("废纸篓","Trash"):recent?kwriter::tr("最近打开","Recent"):kwriter::tr("搜索结果","Search results");
         const auto root=trash?libraryRoot/".trash":libraryRoot;
         if(!safeFolder(root))return;
         std::error_code ec;
@@ -185,7 +185,7 @@
             labels.push_back(trash?item.second.filename().string()+(folder(item.second)?"  /":""):item.second.lexically_relative(root).string());
             if(recent&&entries.size()==30)break;
         }
-        if(ec)notice="部分目录无法读取";
+        if(ec)notice=kwriter::tr("部分目录无法读取","Some folders unavailable");
     }
     void restoreTrash(const Path& path){
         Path dest=libraryRoot;
@@ -195,7 +195,7 @@
             Path candidate=(libraryRoot/relative).lexically_normal();
             if(!relative.empty()&&relative.front()!='.'&&safeFolder(candidate))dest=candidate;
         }
-        if(!safeFolder(path.parent_path())){notice="无法访问废纸篓";return;}
+        if(!safeFolder(path.parent_path())){notice=kwriter::tr("无法访问废纸篓","Trash unavailable");return;}
         Path target=dest/path.filename();
         std::string error;
         for(int i=2;reservedName(target)&&i<=1000;++i){
@@ -213,7 +213,7 @@
         libraryFolder=dest;showLibrary();
         const auto restored=std::find(files.begin(),files.end(),target);
         if(restored!=files.end())selected=int(restored-files.begin());
-        notice=(target.filename()==path.filename()?"已恢复 ":"同名，已另存 ")+target.filename().string();
+        notice=(target.filename()==path.filename()?kwriter::tr("已恢复 ","Restored "):kwriter::tr("同名，已另存 ","Name in use. Saved as "))+target.filename().string();
     }
     static bool reservedName(const Path& file){
         struct stat st{};
@@ -253,16 +253,16 @@
     void chapters(Path focus={}){
         entries=chapterFiles();labels.clear();selected=0;notice.clear();
         size_t words=0;
-        const char* stages[]={"初稿","修订","定稿"};
+        const char* stages[]={kwriter::tr("初稿","Draft"),kwriter::tr("修订","Review"),kwriter::tr("定稿","Final")};
         for(const auto& path:entries){
             if(path==focus)selected=int(labels.size());
             try{
                 auto n=amount(countWriting(DocumentStore(path.string()).original()));
                 words+=n;
                 labels.push_back(std::string(stages[loadState(path).progress])+"  "+std::to_string(n)+" "+unit()+"   "+path.filename().string());
-            }catch(const std::exception&){labels.push_back("无法读取  "+path.filename().string());}
+            }catch(const std::exception&){labels.push_back(kwriter::tr("无法读取  ","Cannot read  ")+path.filename().string());}
         }
-        shelfTitle=documentDirectory().filename().string()+"   "+std::to_string(entries.size())+" 章   "+std::to_string(words)+" "+unit();
+        shelfTitle=documentDirectory().filename().string()+"   "+std::to_string(entries.size())+kwriter::tr(" 章   "," chapters   ")+std::to_string(words)+" "+unit();
         shelf=Shelf::Chapters;view=View::Shelf;
     }
     void adjacent(int delta){
@@ -272,60 +272,60 @@
         auto found=std::find(list.begin(),list.end(),currentFile());
         if(found==list.end())return;
         auto i=found-list.begin()+delta;
-        if(i<0||size_t(i)>=list.size()){flashStatus("没有相邻章节");return;}
+        if(i<0||size_t(i)>=list.size()){flashStatus(kwriter::tr("没有相邻章节","No adjacent chapter"));return;}
         openDocument(list[size_t(i)]);
     }
     void chapterAction(const std::string& key,Path file){
         if(key=="p"){
             auto v=loadState(file);v.progress=(v.progress+1)%3;
-            if(!writeState(file,v)){notice="无法保存进度";return;}
+            if(!writeState(file,v)){notice=kwriter::tr("无法保存进度","Cannot save progress");return;}
             if(currentFile()==file)state.progress=v.progress;
         }else if(key=="e"||key=="m"){
-            if(key=="m"&&size_t(selected+1)>=entries.size()){notice="请选择有下一章的文稿";return;}
+            if(key=="m"&&size_t(selected+1)>=entries.size()){notice=kwriter::tr("请选择有下一章的文稿","Pick a file with a next chapter");return;}
             std::string body,error;
             const size_t first=key=="m"?size_t(selected):0,last=key=="m"?first+2:entries.size();
             for(size_t i=first;i<last;++i){
                 try{
                     DocumentStore part(entries[i].string());
-                    if(!regular(entries[i])||part.pendingRecovery()){notice="请先检查原稿和未恢复的草稿";return;}
+                    if(!regular(entries[i])||part.pendingRecovery()){notice=kwriter::tr("请先检查原稿和未恢复的草稿","Check originals and pending drafts");return;}
                     if(i!=first)body+="\n\n";
                     body+=part.original();
-                    if(body.size()>1024*1024){notice="合稿超过 1 MiB，已取消";return;}
-                }catch(const std::exception&){notice="章节读取失败，已取消";return;}
+                    if(body.size()>1024*1024){notice=kwriter::tr("合稿超过 1 MiB，已取消","Merged file exceeds 1 MiB");return;}
+                }catch(const std::exception&){notice=kwriter::tr("章节读取失败，已取消","Cannot read chapter");return;}
             }
             const auto dest=documentDirectory()/"合稿";
             std::error_code ec;std::filesystem::create_directory(dest,ec);
-            if(!safeFolder(dest)){notice="无法打开合稿目录";return;}
+            if(!safeFolder(dest)){notice=kwriter::tr("无法打开合稿目录","Cannot open merge folder");return;}
             for(int i=1;i<=999;++i){
                 auto target=dest/((key=="m"?"并章-":"全稿-")+std::to_string(i)+".md");
                 if(reservedName(target))continue;
-                notice=createFileExclusive(target.string(),body,error)?"已生成 合稿/"+target.filename().string():"合稿保存失败";
+                notice=createFileExclusive(target.string(),body,error)?kwriter::tr("已生成 合稿/","Created in 合稿/")+target.filename().string():kwriter::tr("合稿保存失败","Cannot save merged file");
                 return;
             }
-            notice="合稿目录已满";return;
+            notice=kwriter::tr("合稿目录已满","Merge folder full");return;
         }else{
             int next=selected+(key=="Left"?-1:1);
             if(next<0||next>=int(entries.size()))return;
             std::swap(entries[size_t(selected)],entries[size_t(next)]);
-            if(!saveOrder(entries)){std::swap(entries[size_t(selected)],entries[size_t(next)]);notice="排序保存失败";return;}
+            if(!saveOrder(entries)){std::swap(entries[size_t(selected)],entries[size_t(next)]);notice=kwriter::tr("排序保存失败","Could not save order");return;}
         }
         chapters(file);
     }
     void splitChapter(const Path& path){
         const auto pos=doc.caret();
-        if(!pos||pos==doc.text().size()){notice="请在正文中间分章";return;}
-        if(!snapshot(true)){notice="备份失败，已取消";return;}
+        if(!pos||pos==doc.text().size()){notice=kwriter::tr("请在正文中间分章","Place cursor inside the text");return;}
+        if(!snapshot(true)){notice=kwriter::tr("备份失败，已取消","Backup failed. Canceled");return;}
         auto order=chapterFiles();
         std::string error;
-        if(!createFileExclusive(path.string(),doc.text().substr(pos),error)){notice="无法新建，请检查文件名";return;}
-        if(!store.save(doc.text().substr(0,pos))){notice="原稿未改动，后半部分已另存";return;}
+        if(!createFileExclusive(path.string(),doc.text().substr(pos),error)){notice=kwriter::tr("无法新建，请检查文件名","Cannot create file. Check name");return;}
+        if(!store.save(doc.text().substr(0,pos))){notice=kwriter::tr("原稿未改动，后半部分已另存","Original unchanged. End saved separately");return;}
         auto it=std::find(order.begin(),order.end(),currentFile());
         order.insert(it==order.end()?it:it+1,path);
         const bool ordered=saveOrder(order);
         doc.setText(store.original());counts.reset();selection.reset();updateLayout();
         savedCounts=countWriting(doc.text());snapshotDue=true;
         openDocument(path);
-        if(!ordered)flashStatus("已分章，排序保存失败");
+        if(!ordered)flashStatus(kwriter::tr("已分章，排序保存失败","Chapter split. Order not saved"));
     }
     void shelfKey(const kw::KeyEvent& e){
         const auto& key=e.key;
@@ -356,13 +356,13 @@
             if(key=="Delete"){
                 marks.erase(marks.begin()+selected);
                 if(saveMarks())bookmarks(false);
-                else{loadMarks();notice="删除失败";}
+                else{loadMarks();notice=kwriter::tr("删除失败","Delete failed");}
             }else if(key=="Enter"){
                 const auto& mark=marks[size_t(selected)];
                 const auto pos=locate(mark);
                 doc.setCaret(pos==doc.text().npos?mark.pos:pos);
                 selection.reset();view=View::Editor;
-                if(pos==doc.text().npos)flashStatus("上下文已改，跳至原位置附近");
+                if(pos==doc.text().npos)flashStatus(kwriter::tr("上下文已改，跳至原位置附近","Context changed. Near old position"));
             }
             return;
         }
@@ -375,11 +375,11 @@
         if(shelf==Shelf::Trash){restoreTrash(path);return;}
         if(shelf==Shelf::Versions){
             try{
-                if(!regular(path)||!safeFolder(path.parent_path())){notice="版本不存在";return;}
+                if(!regular(path)||!safeFolder(path.parent_path())){notice=kwriter::tr("版本不存在","Version missing");return;}
                 showingDiff=false;confirmUpdate=false;previewText=DocumentStore(path.string()).original();previewPath=path;showReading(true);
-            }catch(const std::exception&){notice="版本读取失败";}
+            }catch(const std::exception&){notice=kwriter::tr("版本读取失败","Cannot read version");}
             return;
         }
-        if(!regular(path)||!safeFolder(path.parent_path())){notice="文稿不存在";return;}
+        if(!regular(path)||!safeFolder(path.parent_path())){notice=kwriter::tr("文稿不存在","File missing");return;}
         libraryFolder=path.parent_path();openDocument(path);
     }

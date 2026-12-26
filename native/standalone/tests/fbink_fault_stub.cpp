@@ -47,6 +47,7 @@ int kw_fbink_text_run(kw_fbink* c,int x,int y,unsigned w,unsigned h,const char* 
 int kw_fbink_add_fallback_font(kw_fbink*,const char*){return 0;}
 void kw_fbink_use_body_font(kw_fbink*,int){}
 int kw_fbink_set_font(kw_fbink*,const char*){return 0;}
+int kw_fbink_set_alternate(kw_fbink*,const char*){return 0;}
 
 void kw_fbink_get_stats(const kw_fbink*,kw_fbink_stats* out){*out={};}
 

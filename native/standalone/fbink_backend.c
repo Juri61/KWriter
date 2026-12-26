@@ -7,7 +7,7 @@
 #include <string.h>
 #include <time.h>
 enum { KW_FALLBACK_FONTS = 4 };
-struct kw_fbink { int fd; unsigned width, height; uint8_t startup_rotation, software; FBInkConfig cfg; FBInkOTConfig ot, body, fallback[KW_FALLBACK_FONTS]; unsigned fallback_count; bool use_body, can_submit; kw_fbink_stats stats;
+struct kw_fbink { int fd; unsigned width, height; uint8_t startup_rotation, software; FBInkConfig cfg; FBInkOTConfig ot, body, alternate, fallback[KW_FALLBACK_FONTS]; unsigned fallback_count; bool use_body, can_submit; kw_fbink_stats stats;
  kw_fbink_timing timing;
  bool binary;
  unsigned stride;
@@ -74,17 +74,23 @@ fail:
  if(error && capacity)snprintf(error,capacity,"FBInk: %s",strerror(-rc));
  if(c){if(c->ot.font)fbink_free_ot_fonts_v2(&c->ot);if(c->fd>=0)fbink_close(c->fd);free(c);}return NULL;
 }
-int kw_fbink_set_font(kw_fbink *c,const char *path){
- if(!c||!path||!*path)return -EINVAL;
+static int set_body_face(kw_fbink *c,FBInkOTConfig *slot,const char *path){
  FBInkOTConfig next={0};next.size_px=c->body.size_px;
- int rc=fbink_add_ot_font_v2(path,FNT_REGULAR,&next);
- if(rc>=0&&(!kw_internal_fbink_has_glyph(&next,0x4e2d)||!kw_internal_fbink_has_glyph(&next,0x8d3a)))rc=-ENOTSUP;
- if(rc<0){if(next.font)fbink_free_ot_fonts_v2(&next);kw_internal_fbink_keep_loaded_font();return rc;}
+ if(*path){
+  int rc=fbink_add_ot_font_v2(path,FNT_REGULAR,&next);
+  if(rc<0){if(next.font)fbink_free_ot_fonts_v2(&next);kw_internal_fbink_keep_loaded_font();return rc;}
+ }
  kw_internal_fbink_reset_glyphs();
- if(c->body.font)fbink_free_ot_fonts_v2(&c->body);
- c->body=next;
+ if(slot->font)fbink_free_ot_fonts_v2(slot);
+ *slot=next;
  kw_internal_fbink_keep_loaded_font();
  return 0;
+}
+int kw_fbink_set_font(kw_fbink *c,const char *path){
+ return c&&path?set_body_face(c,&c->body,path):-EINVAL;
+}
+int kw_fbink_set_alternate(kw_fbink *c,const char *path){
+ return c&&path?set_body_face(c,&c->alternate,path):-EINVAL;
 }
 int kw_fbink_add_fallback_font(kw_fbink *c,const char *path){
  if(!c||!path||!*path||c->fallback_count>=KW_FALLBACK_FONTS)return -EINVAL;
@@ -144,6 +150,7 @@ void kw_fbink_close(kw_fbink *c){if(!c)return;
  drain(c,NULL);
 kw_internal_fbink_reset_glyphs();
  for(unsigned i=0;i<c->fallback_count;++i)fbink_free_ot_fonts_v2(&c->fallback[i]);
+ if(c->alternate.font)fbink_free_ot_fonts_v2(&c->alternate);
  if(c->body.font)fbink_free_ot_fonts_v2(&c->body);fbink_free_ot_fonts_v2(&c->ot);fbink_close(c->fd);if(active==c)active=NULL;free(c);}
 unsigned kw_fbink_width(const kw_fbink *c){return c?logical_width(c):0;}
 unsigned kw_fbink_height(const kw_fbink *c){return c?logical_height(c):0;}
@@ -158,7 +165,8 @@ static FBInkOTConfig selected_font(const kw_fbink *c){
 static FBInkOTConfig glyph_font(kw_fbink *c,uint32_t cp){
  FBInkOTConfig ot=selected_font(c);
  if(c->use_body&&!kw_internal_fbink_has_glyph(&ot,cp)){
-  if(ot.font!=c->ot.font&&kw_internal_fbink_has_glyph(&c->ot,cp))ot.font=c->ot.font;
+  if(c->alternate.font&&kw_internal_fbink_has_glyph(&c->alternate,cp))ot.font=c->alternate.font;
+  else if(ot.font!=c->ot.font&&kw_internal_fbink_has_glyph(&c->ot,cp))ot.font=c->ot.font;
   else for(unsigned i=0;i<c->fallback_count;++i){
    if(!kw_internal_fbink_has_glyph(&c->fallback[i],cp))continue;
    ot.font=c->fallback[i].font;
@@ -191,8 +199,9 @@ static int draw_text(kw_fbink *c,int x,int y,unsigned w,unsigned h,const char *s
  drain(c,&r);
  FBInkOTConfig ot=selected_font(c);
  if(c->use_body){
-  FBInkOTConfig fallback[KW_FALLBACK_FONTS+1];
+  FBInkOTConfig fallback[KW_FALLBACK_FONTS+2];
   unsigned count=0;
+  if(c->alternate.font)fallback[count++]=c->alternate;
   if(ot.font!=c->ot.font)fallback[count++]=c->ot;
   for(unsigned i=0;i<c->fallback_count;++i)fallback[count++]=c->fallback[i];
   return kw_internal_fbink_oriented_text(c->fd,&ot,fallback,count,c->width,c->height,c->software,x,y,w,h,s,fg,bg,style);

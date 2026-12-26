@@ -1,3 +1,4 @@
+#include "locale_ui.hpp"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lan_export.hpp"
 #include <algorithm>
@@ -98,16 +99,16 @@ bool LanExport::start(std::string snapshot,bool loopback,std::chrono::seconds du
     firewallUnavailable_=false;
     const auto network=loopback?Network{htonl(INADDR_LOOPBACK),htonl(0xff000000)}:wifi();
     address_=network.address;mask_=network.mask;
-    if(!address_){error_="请连接同一局域网 Wi-Fi，再开始导出";return false;}
+    if(!address_){error_=kwriter::tr("请连接同一局域网 Wi-Fi，再开始导出","Connect to Wi-Fi before sharing");return false;}
     const auto secret=token();
-    if(secret.empty()){error_="无法创建导出凭证";return false;}
+    if(secret.empty()){error_=kwriter::tr("无法创建导出凭证","Cannot create access token");return false;}
     listener_=socket(AF_INET,SOCK_STREAM,0);
     sockaddr_in local{};
     local.sin_family=AF_INET;local.sin_addr.s_addr=address_;
     socklen_t size=sizeof(local);
     if(listener_<0||!nonblocking(listener_)||bind(listener_,reinterpret_cast<sockaddr*>(&local),size)<0||
        listen(listener_,4)<0||getsockname(listener_,reinterpret_cast<sockaddr*>(&local),&size)<0){
-        closeFd(listener_);error_="无法启动局域网导出";return false;
+        closeFd(listener_);error_=kwriter::tr("无法启动局域网导出","Cannot start sharing");return false;
     }
     const auto host=printable(address_),port=std::to_string(ntohs(local.sin_port));
     if(!loopback){
