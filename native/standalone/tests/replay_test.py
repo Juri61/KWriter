@@ -40,6 +40,12 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     run(['Disconnect'],*ui_args)
     assert 'IME' in ui_text()
     os.environ['KWRITER_LOCALE']='zh_CN'
+    run(['Disconnect','TapTarget key-Language','TapTarget key-a','TapTarget key-b',
+         'TapTarget key-Backspace','TapTarget key-Enter','TapTarget key-c'],*ui_args)
+    assert (root/'ui.md').read_text().endswith('a\nc')
+    assert '退格' not in ui_text() and '换行' not in ui_text()
+    run(['Disconnect','Ctrl+n'],*ui_args)
+    assert '确认' in ui_text()
     quick=root/'quick.md'
     quick_args=('--width','600','--height','800','--file',str(quick),'--preview',str(ui))
     run(['Disconnect',tap(150,778),'TapTarget window-row-6',*['TapTarget key-'+c for c in 'kyou'],
@@ -120,7 +126,7 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert 'Rescue copy verified' in result.stderr and rescue.read_text()=='原'
     assert (root/'救援稿-1.md').read_text()=='已有' and (root/'救援稿-2.md').read_text()=='原A'
     assert (root/'.rescue.md.native-recovery').read_text()=='原A'
-    for w,h in [(600,800),(800,600),(1072,1448),(1448,1072),(1272,1696),(1696,1272)]:
+    for w,h in [(600,800),(800,600),(758,1024),(1024,758),(1072,1448),(1448,1072),(1272,1696),(1696,1272)]:
         screen=root/f'screen-{w}.md'
         run(['Disconnect',*['TapTarget key-'+c for c in 'nihao'],'TapTarget candidate0',
              'TapTarget key-Hide','TapTarget expand','TapTarget key-Language','TapTarget key-a'],
@@ -134,7 +140,14 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
             items={e.get('data-id'):e for e in ET.parse(preview).getroot() if e.get('data-id')}
             caret=items['caret']
             assert int(caret.get('y'))+int(caret.get('height'))<=int(items['panel'].get('y'))
-            assert 'key-Enter' in items
+            # The preview and framebuffer share the same black icon spans.
+            spans=[node for node in ET.parse(preview).findall('s:rect',ns)
+                   if not node.get('data-id') and node.get('fill')=='rgb(0,0,0)']
+            for key in ('key-Enter','key-Backspace'):
+                x,y,bw,bh=(int(items[key].get(k)) for k in ('x','y','width','height'))
+                inside=[r for r in spans if x<int(r.get('x'))<x+bw and y<int(r.get('y'))<y+bh]
+                assert len(inside)>10 and all(int(r.get('x'))+int(r.get('width'))<=x+bw and
+                    int(r.get('y'))+int(r.get('height'))<=y+bh for r in inside)
             outline=items['decoration-space-outline']
             hint=items['decoration-scheme-hint']
             assert outline.get('stroke')=='black' and 'decoration-left-key-q' not in items
@@ -147,7 +160,7 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
             for box in items.values():
                 assert int(box.get('x'))+int(box.get('width'))<=w and int(box.get('y'))+int(box.get('height'))<=h
             (root/'.long-screen.md.native-recovery').unlink(missing_ok=True)
-    print('Touch replay: six schemes, page selection, 100 static keys, 18 viewport cases and rescue PASS')
+    print('Touch replay: six schemes, page selection, 100 static keys, 24 viewport cases and rescue PASS')
     for index,scheme in enumerate(('全拼','搜狗双拼','小鹤双拼','自然码双拼','五笔86','五笔98')):
         learn=root/f'learn{index}.md'
         options=('--file',str(learn),'--preview',str(preview),'--width','600','--height','800')

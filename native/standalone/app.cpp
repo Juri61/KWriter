@@ -715,6 +715,8 @@ private:
             if(!drawing||!intersects(e.box,d))continue;
             check(kw_fbink_fill(fb_,e.box.x,e.box.y,unsigned(e.box.width),unsigned(e.box.height),uint8_t(e.bg)));
             if(e.border){for(Rect r:std::vector<Rect>{{e.box.x,e.box.y,e.box.width,1},{e.box.x,e.box.y+e.box.height-1,e.box.width,1},{e.box.x,e.box.y,1,e.box.height},{e.box.x+e.box.width-1,e.box.y,1,e.box.height}})check(kw_fbink_fill(fb_,r.x,r.y,unsigned(r.width),unsigned(r.height),0));}
+            if(e.icon!=KeyIcon::None)for(auto r:keyIconSpans(e.icon,e.box))
+                check(kw_fbink_fill(fb_,r.x,r.y,unsigned(r.width),unsigned(r.height),0));
             if(!e.text.empty()){
                 kw_fbink_use_body_font(fb_,e.bodyFont);
                 auto draw=e.bold?kw_fbink_bold:kw_fbink_text;
@@ -4232,7 +4234,11 @@ private:
             const auto id="key-"+key.id;
             const auto b=key.box;
             const bool tool=b.y+b.height==o.height;
-            // A single hairline per shared edge. The touch box includes the margins.
+            if(key.id=="Backspace"||(key.id=="Enter"&&!inputField())){
+                frame.push_back({id,"",b});
+                frame.back().icon=key.id=="Backspace"?KeyIcon::Backspace:KeyIcon::Return;
+                continue;
+            }
             const bool space=key.id==" ";
             const bool japanese=!directInput()&&o.scheme==InputScheme::Japanese;
             const auto label=japanese&&key.id=="Language"?tr("日","JP"):
