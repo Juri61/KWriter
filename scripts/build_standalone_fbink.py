@@ -67,10 +67,8 @@ def main():
     for item in manifest['sources']:shutil.copy2(cache/item['archive'],dist/item['archive'])
     for src in [MANIFEST,ROOT/'native/standalone/legacy.ld',ROOT/'native/standalone/fbink_backend.c',ROOT/'native/standalone/fbink_backend.h',ROOT/'native/standalone/fbink_rotation.h',ROOT/'native/standalone/kindle_models.h',metrics,Path(__file__),ROOT/'scripts/audit_rime_elf.py']:shutil.copy2(src,dist/src.name)
     shutil.copy2(fb/'LICENSE',dist/'FBInk-LICENSE')
-    # Read-only audit uses the repository ELF parser, with this library's ABI prefix.
-    audit_source=(ROOT/'scripts/audit_rime_elf.py').read_text().replace("n.startswith('kwrime_')","n.startswith('kw_fbink_')")
-    audit_ns={'__name__':'fbink_elf_audit'};exec(compile(audit_source,'audit_rime_elf.py','exec'),audit_ns)
-    report=audit_ns['audit'](lib,args.legacy)
+    from audit_rime_elf import audit
+    report=audit(lib,args.legacy)
     (out/'elf-audit.json').write_text(json.dumps(report,indent=2)+'\n')
     print(lib)
 if __name__=='__main__':main()

@@ -57,6 +57,8 @@ def archive(name, entries):
         for member, file in entries.items():
             assert bundle.read(member) == file.read_bytes()
             assert '..' not in Path(member).parts and not member.startswith('/')
+    if name.endswith('-Kindle.zip'):
+        run([sys.executable, BASE / 'tests/elf_compat_test.py', temporary])
     temporary.replace(target)
     return target
 
