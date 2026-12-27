@@ -1313,6 +1313,7 @@ public:
         }
     }
     void screenKey(const std::string& key){
+        if(key=="Refresh"){paint(true);return;}
         if(key=="Library"){if(raw.empty()&&!inputField())showLibrary();paint();return;}
         if(key=="Hide"){input.panelVisible=false;browseOrigin.reset();paint();return;}
         if(key=="Symbols"){symbols=!symbols;shiftOnce=false;paint();return;}
@@ -4255,7 +4256,9 @@ private:
             // Keep the changing Files/Cancel label independent of the rule.
             if(tool){ink.y+=2;ink.height-=4;}
             const bool single=key.id.size()==1&&!space;
-            const int px=single?std::max(ui,b.height*2/5):std::max(ui,b.height/4);
+            const bool letter=single&&key.id[0]>='a'&&key.id[0]<='z';
+            const int px=letter?std::max(18,(std::max(ui,b.height*2/5)*5+3)/6):
+                         single?std::max(ui,b.height*2/5):std::max(ui,b.height/4);
             Rect legend=ink;
             if(space){legend.x+=ink.width/3;legend.width=ink.width-2*(ink.width/3);}
             frame.push_back({id,label,legend});

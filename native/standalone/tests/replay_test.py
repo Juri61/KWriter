@@ -126,6 +126,13 @@ with tempfile.TemporaryDirectory(prefix='kwriter-native-test-') as temporary:
     assert 'Rescue copy verified' in result.stderr and rescue.read_text()=='原'
     assert (root/'救援稿-1.md').read_text()=='已有' and (root/'救援稿-2.md').read_text()=='原A'
     assert (root/'.rescue.md.native-recovery').read_text()=='原A'
+    refresh_doc=root/'refresh.md'
+    refreshed=run(['Disconnect',*['TapTarget key-'+c for c in 'nihao'],
+                   'TapTarget key-Refresh','TapTarget candidate0','TapTarget key-Language',
+                   'TapTarget key-Shift','TapTarget key-Refresh','TapTarget key-a'],
+                  '--file',str(refresh_doc))
+    assert refresh_doc.read_text()=='你好A'
+    assert 'clean_passes=3 ' in refreshed.stderr, refreshed.stderr
     for w,h in [(600,800),(800,600),(758,1024),(1024,758),(1072,1448),(1448,1072),(1272,1696),(1696,1272)]:
         screen=root/f'screen-{w}.md'
         run(['Disconnect',*['TapTarget key-'+c for c in 'nihao'],'TapTarget candidate0',

@@ -54,14 +54,15 @@ KeyboardLayout keyboardLayout(int w,int h,int ui,int body,bool symbols,bool shif
     add("Enter",field?tr("确认","OK"):tr("换行","Enter"),16,20,20,row);
     y+=row;
     const bool cancel=field||composing;
-    constexpr int count=20;
+    constexpr int count=24;
     add("Menu",field?tr("返回","Back"):tr("菜单","Menu"),0,3,count,tools);
-    add("Scheme",tr("输入法","IME"),3,7,count,tools);
-    add("Left","←",7,9,count,tools);
-    add("Right","→",9,11,count,tools);
-    add("Undo",tr("撤销","Undo"),11,14,count,tools);
-    add(cancel?"Escape":"Library",cancel?tr("取消","Esc"):tr("文稿","Files"),14,17,count,tools);
-    add("Hide",tr("收起","Hide"),17,count,count,tools);
+    add("Scheme",tr("输入法","IME"),3,8,count,tools);
+    add("Left","←",8,10,count,tools);
+    add("Right","→",10,12,count,tools);
+    add("Undo",tr("撤销","Undo"),12,15,count,tools);
+    add(cancel?"Escape":"Library",cancel?tr("取消","Esc"):tr("文稿","Files"),15,18,count,tools);
+    add("Refresh",tr("刷新","Refresh"),18,21,count,tools);
+    add("Hide",tr("收起","Hide"),21,count,count,tools);
     return layout;
 }
 }
