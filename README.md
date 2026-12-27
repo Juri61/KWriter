@@ -2,11 +2,11 @@
 
 # 在 Kindle 上写完一篇长文
 
-0.4.0 内测版可使用屏幕键盘或实体键盘离线写作。以下下载链接仍为 0.3.36。KWriter 可以把随手记下的一段话收进素材卡，按章节写初稿，再把排好顺序的章节合成一份 Markdown。文稿保存在 Kindle 本地，也可以传到 Obsidian 继续修改。
+KWriter 0.4.0 支持直接在 Kindle 屏幕上打字，离线编辑 Markdown 和纯文本。点「输入法」切换全拼、双拼、五笔、日语罗马音或英文，点「刷新」清除残影。
 
-[Releases](https://github.com/Juri61/KWriter/releases) · [**0.3.36 兼容预览**](https://github.com/Juri61/KWriter/releases/tag/v0.3.36) · [下载 Kindle 安装包](https://github.com/Juri61/KWriter/releases/download/v0.3.36/KWriter-0.3.36-Kindle.zip) · [安装与首次试写](docs/START-HERE.zh-CN.md) · [键盘配置](docs/KHP.md) · [完整手册](docs/kwriter-native-pw6.md) · [更新记录](CHANGELOG.md)
+**屏幕键盘无需蓝牙或 Kindle HID Passthrough（KHP）。** 需要已越狱的触屏 Kindle，支持 Scriptlet 或 KUAL。仅蓝牙键盘用户需要[配置 KHP](docs/KHP.md)。
 
-> 需要已越狱的 Kindle、Scriptlet 或 KUAL，以及可独占的手指触屏或实体键盘。屏幕输入无需 KHP，尚待实机测试。蓝牙键盘需另装 KHP。升级前请备份 `KWriterNative/`，包括隐藏文件。
+[下载 Kindle 安装包](https://github.com/Juri61/KWriter/releases/download/v0.4.0/KWriter-0.4.0-Kindle.zip) · [全部版本](https://github.com/Juri61/KWriter/releases) · [安装说明](docs/安装说明.txt) · [完整手册](docs/kwriter-native-pw6.md) · [更新记录](CHANGELOG.md)
 
 ## 从一段摘记到一份合稿
 
@@ -27,10 +27,9 @@
 
 ## 安装
 
-1. 查看[键盘和固件说明](docs/KHP.md)，先在 BTManager 中确认蓝牙键盘能连接。部分机型仍待真机验证，详见[适配范围](docs/START-HERE.zh-CN.md)。
-2. 在仓库的 **Releases** 中选择已发布版本的 `KWriter-版本号-Kindle.zip`。如尚无安装包，可[从源码构建](docs/BUILD.md)。GitHub 的 Source code 压缩包用于开发。
-3. 退出写作程序，连接 USB，把安装包中的 `extensions/` 和 `documents/` 合并到 Kindle 根目录。保留其他插件、书籍和 `kindlepw2/` 子目录。
-4. 安全弹出并拔线，从书库打开 **KWriter Native**，或从 KUAL 启动。按 `Ctrl+N` 新建，`Ctrl+S` 保存，`Ctrl+Q` 退出。重新打开确认试稿已保存。
+1. 退出 KWriter 和 KOReader。升级前备份 Kindle 上的 `KWriterNative/`，包括隐藏文件。
+2. 解压 `KWriter-0.4.0-Kindle.zip`，通过 USB 将 `extensions/` 和 `documents/` 合并到 Kindle 根目录。完整复制程序及子目录，保留其他插件和书籍。
+3. 安全弹出并拔线，从书库打开 **KWriter Native**，或选 **KUAL → KWriter Native → Open experimental editor**。部分机型尚待实测，请先新建试稿，保存退出后重新打开确认。
 
 文稿在 `KWriterNative/documents/`，支持 UTF-8 的 `.md` 和 `.txt`。单篇及合稿上限为 1 MiB。按 `Ctrl+/` 查看机内帮助。
 

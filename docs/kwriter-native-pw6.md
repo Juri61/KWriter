@@ -1,6 +1,6 @@
-# KWriter Native 0.4.0 · Kindle 内部测试
+# KWriter Native 0.4.0 · Kindle 使用手册
 
-> 0.4.0 仅供真机测试。屏幕输入无需蓝牙或 KHP，需能独占手指触屏。尚未验证机型兼容性，包括 Kindle 8。请使用副本试写。
+> 屏幕键盘无需蓝牙或 KHP。仅蓝牙键盘用户需要[配置 KHP](KHP.md)。部分机型及固件尚待验证，请先用副本试写。
 >
 > 实体键盘优先。点「中」或「英」切换语言，点「123」使用符号。组词时可点「取消」，点「收起」后用底部「键盘」展开。恢复页建议先选「另存副本」。如有多个外设，可在扩展目录的 keyboard.txt 指定唯一名称或路径。
 
@@ -19,7 +19,7 @@
 点「传输」或按 E，将所选项目替换为本次会话的共享清单。在 Obsidian 的 KWriter Keep 0.3.3 点「取回清单」。文件夹递归包含 .md 和 .txt，隐藏项和符号链接除外。重复路径只传一次，最多 100 篇共 8 MiB。清单模式不分享未勾选的编辑器正文。Esc 返回列表并保留共享，Enter 停止共享。传输的是已保存副本，取回时同名自动编号。
 
 
-KWriter（Keep、Kindle、Kirin）独立版现在可从 Kindle 书库的 Scriptlet 或 KUAL 启动。编辑器直接读 Linux evdev 键盘事件，用 Rime 转换拼音，以 FBInk 提交墨水屏刷新。安装包可以在已有 Scriptlet 或 KUAL 的目标机型上试用。ZIP 通过 USB 复制，无需添加 KPM 软件源。蓝牙连接仍由已安装的 Kindle HID Passthrough（KHP）负责。
+KWriter（Keep、Kindle、Kirin）独立版现在可从 Kindle 书库的 Scriptlet 或 KUAL 启动。编辑器直接读 Linux evdev 键盘事件，用 Rime 转换拼音，以 FBInk 提交墨水屏刷新。安装包可以在已有 Scriptlet 或 KUAL 的目标机型上试用。ZIP 通过 USB 复制，无需添加 KPM 软件源。使用蓝牙键盘时另行配置 Kindle HID Passthrough（KHP）。
 
 ## 中文输入
 全拼、搜狗、小鹤和自然码双拼在没有待选拼音时按 Shift+U，接着输入部件全拼。例如 liyu 查翊，menbai 查闝，zhouke 查舸。数字或空格选字，方向键修正或翻页，Esc 取消，回车保留原文。候选读音仅供参考，多音字只显示一种。小写 u、英文和五笔维持原规则。个人词表的优先级可能受用户历史影响。
@@ -38,7 +38,7 @@ KUAL 的 **Check device and display** 会检查机型、帧缓冲区尺寸、像
 
 ## 0.4.0 升级与保护文稿
 
-先退出写作并备份 Kindle 的 KWriterNative 目录（含隐藏文件）。解压后只合并覆盖 extensions 与 documents 下的程序文件，保留现有设置、字体和个人稿件。现有的 KWriter Keep 0.3.1 可直接配合使用。首次安装见互传说明。机内帮助用 Ctrl+/ 或 Ctrl+P → 使用帮助。
+先退出写作并备份 Kindle 的 KWriterNative 目录（含隐藏文件）。解压后只合并覆盖 extensions 与 documents 下的程序文件，保留现有设置、字体和个人稿件。配套的 KWriter Keep 0.3.3 可直接配合使用。首次安装见互传说明。机内帮助用 Ctrl+/ 或 Ctrl+P → 使用帮助。
 
 - 出现恢复提示时，按 C 将草稿另存到同目录的「恢复稿-序号」，校验成功后打开副本并清理匹配的恢复缓存。原文不变。按 Enter 则将草稿载入原稿，按 Esc 返回文稿页。
 - 原稿保存失败，按 Ctrl+Shift+S 换名另存。成功后切换到已校验的副本。空间不足时另存也可能失败，请留意提示。
@@ -47,10 +47,10 @@ KUAL 的 **Check device and display** 会检查机型、帧缓冲区尺寸、像
 ## 安装和首次试写
 
 1. 退出 KOReader。把压缩包里的 `extensions/kwriter-native` 和 `documents/KWriter Native.sh` 合并复制到 Kindle 的同名目录。升级时可保留已有的 `font.txt`。试写文稿和统计设置存放在独立的 `KWriterNative` 目录。
-2. 通过 Kindle HID Passthrough 连接键盘，安全弹出 Kindle 并拔掉 USB，在书库打开 **KWriter Native**。仅检测到一把可用键盘时，启动器会直接选中它。冷启动遇到蓝牙键盘尚未注册时，同一次启动最多会重试四秒。文稿页先显示，首次使用中文时再初始化 Rime。KUAL 用户可使用 **Open experimental editor**。
+2. 安全弹出 Kindle 并拔掉 USB，在书库打开 **KWriter Native**。仅检测到一把可用键盘时，启动器会直接选中它。冷启动遇到蓝牙键盘尚未注册时，同一次启动最多会重试四秒。文稿页先显示，首次使用中文时再初始化 Rime。KUAL 用户可使用 **Open experimental editor**。
 3. 只有同时发现多把键盘时，才需要用 `extensions/kwriter-native/keyboard.txt` 指定一把。可在同目录的 `keyboards.txt` 查看设备路径和名称，选择其中一项填入。若没有进入编辑器，查看同一目录下的 `session.log`。若书库没有显示 Scriptlet，检查书库的文档筛选及越狱环境的 Scriptlet 支持。
 4. KWriter 会尝试使用 Kindle 内置中文字体。已放到 Kindle `fonts` 目录的 TTF/OTF 可从 **Ctrl+P → 显示与输入 → 字体** 选择。也可在 `extensions/kwriter-native` 放入 `font.ttf`，或在 `font.txt` 写入设备上一个中文字体的绝对路径。正文和候选字会逐字使用 Kindle 内置中文字体补齐。如果遇到内置字体也缺少的字，可以在 `extensions/kwriter-native` 放入覆盖范围更广的 `fallback.ttf`。
-5. 此实验版写作期间会临时暂停已知的原厂界面进程，退出时恢复。先验证 Ctrl+S 保存和 Ctrl+Q 退出，再单独测试电源键退出。结束试写后再连接 USB。若原厂界面意外卡住，重启 Kindle 后可查看日志。
+5. KWriter 写作期间会临时暂停已知的原厂界面进程，退出时恢复。先验证 Ctrl+S 保存和 Ctrl+Q 退出，再单独测试电源键退出。结束试写后再连接 USB。若原厂界面意外卡住，重启 Kindle 后可查看日志。
 6. 启动后可在文稿页新建和打开 `KWriterNative/documents` 里的 Markdown 与纯文本。命名时按 Ctrl+空格可用 Rime 输入中文。上一版的 `native-test.md` 也会显示。可通过 USB 复制已有的 `.md` 或 `.txt` 文件到该目录。备份和恢复文件是同目录的隐藏文件。如日志提示有未恢复草稿，在 `extensions/kwriter-native` 创建内容为 `YES` 的 `recover-next.txt` 后再打开书库入口，或在 KUAL 选择 **Recover last draft**。
 
 书库入口遵循 KindleModding 的 Scriptlet 约定。KPM 负责软件包管理，书库运行由越狱环境提供。 [KindleModding Scriptlet 安装说明](https://kindlemodding.org/jailbreaking/whats-next/installing-homebrew.html)

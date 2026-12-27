@@ -27,4 +27,4 @@ python3 scripts/build_standalone_release.py
 
 预编译包及其校验文件位于 GitHub Releases 或离线包的 release 目录。新增机型的墨水屏、触控、蓝牙和休眠行为需在实际设备上验收。 [真机测试清单](pw6-checklist.md)
 
-本次预览包复用了已编译的 Rime、FBInk 与词库，编辑器使用 Zig 内置目标头文件交叉编译。完整重建按上文配置 SDK。
+0.4.0 安装包复用了已编译的 Rime 与词库，编辑器使用 Zig 内置目标头文件交叉编译。完整重建按上文配置 SDK。

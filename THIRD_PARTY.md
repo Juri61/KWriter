@@ -7,4 +7,6 @@
 - 全拼和双拼用的词库来源、转换说明和许可随词库保留。 [Rime 词库声明](rime/shared/THIRD_PARTY_NOTICES.md)
 - [third_party/source-archives](third_party/source-archives) 提供与安装包对应的上游 FBInk、Rime 库及 Boost 头文件。版本和上游校验见 [FBInk 固定依赖](native/standalone/third_party/sources.json) 和 [Rime 固定依赖](native/rime_bridge/dependencies.json)。Boost 头文件从对应的 1.87.0 构建输入中提取，保留原有版权声明。
 
-Kindle HID Passthrough 是独立安装的上游项目。 [Kindle HID Passthrough](https://github.com/zampierilucas/kindle-hid-passthrough)
+- 日语汉字候选由 SKK-JISYO.L 转换，见 [SKK 声明](native/standalone/third_party/skk/NOTICE.txt)。
+
+Kindle HID Passthrough 仅供蓝牙键盘用户另行安装。 [Kindle HID Passthrough](https://github.com/zampierilucas/kindle-hid-passthrough)
